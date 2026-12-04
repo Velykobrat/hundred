@@ -11,7 +11,7 @@ for (const name of ['id', 'search', 'i18n', 'backup-reminder', 'node-icon', 'nod
 const { createNode, addPart, parseValue, remaining, sumValues, editPart, deletePart, decodeDocument, encodeDocument, normalizeDocument } = await import(new URL('document.mjs', temp));
 const { documentReducer, initialState } = await import(new URL('history.mjs', temp));
 const { createTreemap } = await import(new URL('treemap.mjs', temp));
-const { decodeCollection, encodeCollection, emptyCollection, cloneDocument, putDocument, appendImported } = await import(new URL('collection.mjs', temp));
+const { decodeCollection, encodeCollection, prepareBackup, validateBackupFileSize, MAX_FILE_SIZE, MAX_COLLECTION_LENGTH, emptyCollection, cloneDocument, putDocument, appendImported } = await import(new URL('collection.mjs', temp));
 const { moveWhole } = await import(new URL('collection.mjs', temp));
 const { decodeStoredCollection, writeCollection, initializeCollection, InvalidStoredCollection } = await import(new URL('collection-storage.mjs', temp));
 const { parsePercent, percentToValue, valueToPercent } = await import(new URL('percentage.mjs', temp));
@@ -21,6 +21,46 @@ const node = (id, value, children = []) => ({ mode: 'measured', id, name: id, va
 const root = node('root', 100, [node('a', 60, [node('nested', 25)]), node('b', 30)]);
 let tested = 0;
 function check(name, callback) { callback(); tested++; console.log(`PASS ${name}`); }
+check('Backup policy round-trips normal collections and enforces the shared byte limit', () => {
+  const collection = putDocument(emptyCollection, { root, pathIds: ['root', 'a'] });
+  const raw = prepareBackup(encodeCollection(collection));
+  validateBackupFileSize(Buffer.byteLength(raw));
+  assert.deepEqual(decodeCollection(raw), collection);
+  assert.doesNotThrow(() => validateBackupFileSize(MAX_FILE_SIZE));
+  assert.throws(() => validateBackupFileSize(MAX_FILE_SIZE + 1), /12 МБ/);
+  assert.throws(() => prepareBackup(' '.repeat(MAX_FILE_SIZE + 1)), /12 МБ/);
+});
+check('A 5.5 MB multilingual backup survives export and import without data loss', () => {
+  const documents = Array.from({ length: 18 }, (_, whole) => {
+    const id = `whole-${whole}`;
+    const make = id => ({ id, name: 'я'.repeat(120), mode: 'structural', weight: 1, children: [] });
+    const root = { ...make(id), children: Array.from({ length: 1000 }, (_, part) => make(`${id}-part-${part}`)) };
+    return { root, pathIds: [id] };
+  });
+  const collection = { documents, activeId: documents[0].root.id };
+  const raw = prepareBackup(encodeCollection(collection));
+  const bytes = Buffer.byteLength(raw, 'utf8');
+  assert(bytes > 5_000_000 && bytes < MAX_FILE_SIZE, `unexpected byte size ${bytes}`);
+  assert(raw.length < MAX_COLLECTION_LENGTH);
+  validateBackupFileSize(bytes);
+  assert.deepEqual(decodeCollection(raw), collection);
+});
+check('Backup validation rejects malformed and oversized structures for both export and import', () => {
+  const oversizedText = ' '.repeat(MAX_COLLECTION_LENGTH + 1);
+  for (const raw of ['{', oversizedText, JSON.stringify({ version: 3, activeId: 'x', documents: [{ root: { id: 'x', name: 'x', mode: 'structural', weight: 1, children: 'invalid' }, pathIds: ['x'] }] })]) {
+    assert.throws(() => decodeCollection(raw));
+    assert.throws(() => prepareBackup(raw));
+  }
+  const whole = { id: 'x', name: 'x', mode: 'structural', weight: 1, children: [] };
+  const raw = JSON.stringify({ version: 3, activeId: 'x', documents: [{ root: { ...whole, children: Array.from({ length: 5001 }, (_, i) => ({ ...whole, id: String(i) })) }, pathIds: ['x'] }] });
+  assert.throws(() => decodeCollection(raw));
+  assert.throws(() => prepareBackup(raw));
+  const hugeWhole = { ...whole, children: Array.from({ length: 3000 }, (_, i) => ({ ...whole, id: String(i), name: '\u0001'.repeat(120) })) };
+  const hugeWholeRaw = JSON.stringify({ version: 3, activeId: 'x', documents: [{ root: hugeWhole, pathIds: ['x'] }] });
+  assert(hugeWholeRaw.length > 2_000_000 && hugeWholeRaw.length < MAX_COLLECTION_LENGTH);
+  assert.throws(() => decodeCollection(hugeWholeRaw), /2 мільйонів/);
+  assert.throws(() => prepareBackup(hugeWholeRaw), /2 мільйонів/);
+});
 check('First launch creates a valid structural and measured starter collection', () => {
   let raw = null;
   const storage = { getItem: () => raw, setItem: (_key, value) => { raw = value; } };
@@ -423,6 +463,21 @@ check('v3 validation rejects invalid modes, weights, measured structure, IDs and
   let deep = createNode('deep-41', 'Deep');
   for (let depth = 40; depth >= 0; depth--) deep = { ...createNode('deep-' + depth, 'Deep'), children: [deep] };
   assert.throws(() => decodeDocument(wrap(deep)));
+});
+
+check('Legacy positive structural weights normalize to one without rejecting valid backups', () => {
+  for (const weight of [0.5, 2, 100]) {
+    const restored = decodeDocument(JSON.stringify({ version: 3, root: { ...structural, weight }, pathIds: [structural.id] }));
+    assert.equal(restored.root.weight, 1);
+    assert.equal(JSON.parse(encodeDocument(restored)).root.weight, 1);
+  }
+});
+check('Tree edits preserve untouched branches and missing targets', () => {
+  const changed = updateNodeById(root, 'nested', node => ({ ...node, name: 'Changed' }));
+  assert.notEqual(changed, root);
+  assert.notEqual(changed.children[0], root.children[0]);
+  assert.equal(changed.children[1], root.children[1]);
+  assert.equal(updateNodeById(root, 'missing', node => node), root);
 });
 const { getNodeColor, NODE_COLORS } = await import(new URL('node-color.mjs', temp));
 check('Explicit color persists for measured and structural nodes through v3 backup/import', () => {

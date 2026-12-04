@@ -75,7 +75,7 @@ export function deletePart(root: Node, id: string): Node {
 }
 
 export function decodeDocument(raw: string): Document {
-  if (raw.length > 2_000_000) throw new Error("Збереження завелике.");
+  if (raw.length > 2_000_000) throw new Error("Ціле завелике: до 2 мільйонів одиниць UTF-16.");
   const data = JSON.parse(raw);
   if (!data || ![1, 3].includes(data.version) || !Array.isArray(data.pathIds)) throw new Error("Невідома версія збереження.");
   const ids = new Set<string>();
@@ -99,7 +99,9 @@ export function decodeDocument(raw: string): Document {
     if (mode === "structural") {
       if (expectedUnit !== undefined || typeof node.weight !== "number" || !Number.isFinite(node.weight) || node.weight <= 0)
         throw new Error("Некоректні дані збереження.");
-      return { id: node.id, name: node.name, ...appearance, mode, weight: node.weight, children: node.children.map(child => read(child, depth + 1)) };
+      // Older v3 backups may contain other positive weights. Structural cards have
+      // no proportions, so normalize them without rejecting existing data.
+      return { id: node.id, name: node.name, ...appearance, mode, weight: 1, children: node.children.map(child => read(child, depth + 1)) };
     }
     if (mode !== "measured" || typeof node.unit !== "string" || !node.unit.trim() || node.unit.length > 20 ||
         (expectedUnit !== undefined && node.unit !== expectedUnit) ||

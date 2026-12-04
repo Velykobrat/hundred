@@ -11,7 +11,7 @@ import { createId } from "../src/lib/id";
 import type { Node } from "../src/types/node";
 import { findNodeById, countDescendants as countParts, findParent, movePart, movePartTo, updateNodeById } from "../src/lib/tree";
 import { addPart, createNode, deletePart, editPart, remaining, sumValues, units } from "../src/lib/document";
-import { encodeCollection, MAX_DOCUMENTS, type Collection } from "../src/lib/collection";
+import { encodeCollection, prepareBackup, MAX_DOCUMENTS, type Collection } from "../src/lib/collection";
 import { useDocument } from "../src/lib/use-document";
 import { useBackupReminder } from "../src/lib/use-backup-reminder";
 import { useScreen } from "../src/lib/use-screen";
@@ -188,7 +188,7 @@ function Workspace() {
       if (!workspace.collection.documents.length && workspace.storageError) {
         try { data = localStorage.getItem("hundred.document.v1") ?? data; } catch { /* Preserve the export option when storage is inaccessible. */ }
       }
-      const blob = new Blob([data], { type: "application/json" });
+      const blob = new Blob([prepareBackup(data)], { type: "application/json" });
       const url = URL.createObjectURL(blob);
       try {
         const link = document.createElement("a");
@@ -200,8 +200,9 @@ function Workspace() {
       } finally {
         setTimeout(() => URL.revokeObjectURL(url), 1000);
       }
-    } catch {
-      setActionError(t("Не вдалося розпочати завантаження резервної копії."));
+    } catch (cause) {
+      const detail = cause instanceof Error ? translateMessage(cause.message) : "";
+      setActionError([t("Не вдалося розпочати завантаження резервної копії."), detail].filter(Boolean).join(" "));
     }
   }
 
@@ -210,7 +211,7 @@ function Workspace() {
   return (
     <main className="hundred-app min-h-screen px-4 py-5 text-white sm:px-8 sm:py-8">
       <div className="mx-auto max-w-7xl">
-        <PwaRegistration />
+        <PwaRegistration hasEditableForm={(screen === "resource" && !root) || adding || Boolean(editingId) || importing} dialogKey={adding ? "add" : editingId ? `edit-${editingId}` : importing ? "import" : actionsId ? `actions-${actionsId}` : showingPath ? "levels" : deletingWhole ? "delete-whole" : deletingId ? `delete-${deletingId}` : null} />
         <header className={`app-header${screen === "home" ? " home-header" : ""}`}>
           <button type="button" onClick={() => screen === "home" ? window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" }) : goToScreen("home")} className="brand" aria-label={t(screen === "home" ? "Hundred — нагору" : "Hundred — на головну")}>
             <svg className="brand-mark" viewBox="300 318 650 616" aria-hidden="true" focusable="false">

@@ -4,7 +4,20 @@ import { decodeDocument, emptyDocument, normalizeDocument, type Document } from 
 export type Collection = { documents: Document[]; activeId: string | null };
 export const emptyCollection: Collection = { documents: [], activeId: null };
 export const MAX_DOCUMENTS = 20;
-export const MAX_FILE_SIZE = 4_000_000;
+export const MAX_COLLECTION_LENGTH = 4_000_000;
+// A UTF-16 code unit needs at most three UTF-8 bytes (a surrogate pair uses four).
+export const MAX_FILE_SIZE = MAX_COLLECTION_LENGTH * 3;
+
+export function validateBackupFileSize(size: number): void {
+  if (size > MAX_FILE_SIZE) throw new Error("Файл завеликий. Максимальний розмір — 12 МБ.");
+}
+
+// Apply the same file and structural checks used by import before downloading.
+export function prepareBackup(raw: string): string {
+  validateBackupFileSize(new Blob([raw]).size);
+  if (!decodeCollection(raw).documents.length) throw new Error("Файл не містить збережених розподілів.");
+  return raw;
+}
 
 export function moveWhole(collection: Collection, id: string, target: number): Collection {
   const index = collection.documents.findIndex(document => document.root?.id === id);
@@ -21,7 +34,7 @@ export function encodeCollection(collection: Collection): string {
   return JSON.stringify({ version: 3, ...collection });
 }
 export function decodeCollection(raw: string): Collection {
-  if (raw.length > MAX_FILE_SIZE) throw new Error("Файл завеликий. Максимальний розмір — 4 МБ.");
+  if (raw.length > MAX_COLLECTION_LENGTH) throw new Error("Копія завелика: до 4 мільйонів одиниць UTF-16 для всієї колекції.");
   let data;
   try { data = JSON.parse(raw); } catch { throw new Error("Це не коректний JSON-файл резервної копії."); }
   if (data?.version === 1 || (data?.version === 3 && "root" in data)) {

@@ -3,7 +3,7 @@ import NodeMetadata from "./NodeMetadata";
 
 import { usePreferences } from "../lib/use-preferences";
 import { useRef, useState, type ChangeEvent } from "react";
-import { decodeCollection, MAX_DOCUMENTS, MAX_FILE_SIZE, type Collection } from "../lib/collection";
+import { decodeCollection, MAX_DOCUMENTS, validateBackupFileSize, type Collection } from "../lib/collection";
 import Modal from "./Modal";
 
 export default function ImportBackup({ currentCount, onImport, onClose }: { currentCount: number; onImport: (collection: Collection) => string | void; onClose: () => void }) {
@@ -21,7 +21,7 @@ export default function ImportBackup({ currentCount, onImport, onClose }: { curr
     setIncoming(null);
     setError("");
     setFileName(file.name);
-    if (file.size > MAX_FILE_SIZE) { setError(t("Файл завеликий. Вибери копію до 4 МБ.")); return; }
+    try { validateBackupFileSize(file.size); } catch (cause) { setError(cause instanceof Error ? cause.message : t("Не вдалося прочитати файл.")); return; }
     setReading(true);
     try {
       const collection = decodeCollection(await file.text());
@@ -37,7 +37,7 @@ export default function ImportBackup({ currentCount, onImport, onClose }: { curr
     <p className="mb-5 text-sm leading-relaxed text-neutral-300">{t("Вибери JSON-копію Hundred. Цілі з файлу буде додано як окремі копії; наявні залишаться. Підтримуються також копії попередньої версії.")}</p>
     <label htmlFor="hundred-import-file" className="mb-2 block text-sm text-neutral-300">{t("Файл резервної копії")}</label>
     <input id="hundred-import-file" type="file" accept=".json,application/json" disabled={reading} onChange={readFile} aria-describedby="hundred-import-hint" className="block w-full rounded-2xl border border-white/15 p-3 text-sm text-neutral-300 file:mr-3 file:rounded-lg file:border-0 file:bg-white file:px-3 file:py-2 file:text-black" />
-    <p id="hundred-import-hint" className="mt-2 text-xs text-neutral-400">{t("До 4 МБ. Зараз збережено")}{" "}{currentCount} {" "}{t("із")}{" "}{MAX_DOCUMENTS} {" "}{t("цілих.")}</p>
+    <p id="hundred-import-hint" className="mt-2 text-xs text-neutral-400">{t("До 12 МБ. Зараз збережено")}{" "}{currentCount} {" "}{t("із")}{" "}{MAX_DOCUMENTS} {" "}{t("цілих.")}</p>
     {reading && <p role="status" className="mt-4 text-sm text-neutral-300">{t("Перевіряю файл…")}</p>}
     {error && <p role="alert" className="mt-4 text-sm text-rose-300">{translateMessage(error)}</p>}
     {incoming && <section className="mt-5 rounded-2xl border border-white/10 p-4">

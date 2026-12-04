@@ -28,12 +28,16 @@ export function updateNodeById(
     return updater(node);
   }
 
-  return {
-    ...node,
-    children: node.children.map((child) =>
-      updateNodeById(child, id, updater)
-    ),
-  };
+  for (let index = 0; index < node.children.length; index++) {
+    const child = node.children[index];
+    const updated = updateNodeById(child, id, updater);
+    if (updated !== child) {
+      const children = [...node.children];
+      children[index] = updated;
+      return { ...node, children };
+    }
+  }
+  return node;
 }
 export function countDescendants(node: Node): number {
   return node.children.reduce((count, child) => count + 1 + countDescendants(child), 0);

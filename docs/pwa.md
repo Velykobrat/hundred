@@ -41,13 +41,14 @@ when the shell, assets, manifest or worker changes. Update checks run on app
 registration, returning to a visible tab, going online and hourly while open.
 Browsers also perform their standard service-worker update checks.
 
-A new worker installs fully and **waits**. No forced reload or `skipWaiting` is
-used, so open forms and multiple tabs are not interrupted. A small translated
-status message asks the user to close **all** Hundred browser tabs and installed
-windows, then reopen. Once the old worker has no clients, the new worker can
-activate and delete old shell caches. Reloading one of several open tabs alone
-does not apply a waiting update. A successfully installed waiting update can
-activate without another download, including offline.
+A new worker installs fully and **waits**. Hundred shows an **Update now** action
+when an update is ready. Only an explicit action asks the waiting worker to
+activate; the requesting tab reloads after the new worker takes control. An open
+editable form or import dialog triggers a warning about unsaved input before the
+update. Other tabs are not automatically reloaded and should be reopened after
+saving any in-progress input. A user who does nothing retains the previous safe
+waiting behavior: closing all Hundred tabs and windows permits normal activation.
+A successfully installed waiting update can activate offline without another download.
 
 ## Installation and limitations
 
@@ -105,8 +106,11 @@ K. Return to the visible app. Confirm editing, navigation and persistence contin
 L. Serve/deploy a second build **on the same origin**, with a harmless UI text
    change. Return to a tab or click Application → Service Workers → Update.
    Verify the new worker waits and the update notice appears, while the old tabs
-   remain usable. Close every Hundred tab and installed window, then reopen.
-   Confirm the new build is active, old Hundred shell caches are removed and all
+   remain usable. Click **Update now**, cancel once with a form open, then confirm.
+   Confirm the requesting tab reloads once, the new build is active and all
+   local trees/preferences remain. Save work in other tabs and reopen them.
+   Alternatively, close every Hundred tab and installed window, then reopen.
+   Confirm old Hundred shell caches are removed and all
    local trees/preferences remain. Go offline and reload the new build too.
    Repeat with a failed asset fetch during update: the previous offline app must
    continue working and the incomplete update must not activate.
@@ -124,7 +128,7 @@ link and successful delivery of every asset in the real build's precache list.
 
 The application does not apply offline opacity, filters, pointer-event changes,
 disabled controls or overlays. `navigator.onLine` only gates update checks.
-The update notice is an ordinary paragraph; its `save-status` style adds margin.
+The update notice is a compact status with an explicit update action.
 The only full-page dimming mechanism is the native backdrop of an intentionally
 opened modal dialog. Dialogs are not restored from localStorage and are closed on
 unmount. Disabled-button opacity applies to individual buttons with existing

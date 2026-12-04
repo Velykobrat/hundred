@@ -12,6 +12,7 @@ function harness({ failAsset = false } = {}) {
   let requests = 0;
   let offline = false;
   let claimed = false;
+  let skipped = 0;
   const caches = {
     async open(name) {
       if (!stores.has(name)) stores.set(name, new Map());
@@ -24,7 +25,7 @@ function harness({ failAsset = false } = {}) {
   class LocalRequest { constructor(path, options) { this.url = new URL(path, origin).href; Object.assign(this, options); } }
   runInNewContext(worker, {
     BUILD: build, caches, Request: LocalRequest, Response, URL, Set,
-    self: { location: { origin }, clients: { async claim() { claimed = true; } }, addEventListener(type, listener) { listeners.set(type, listener); } },
+    self: { location: { origin }, clients: { async claim() { claimed = true; } }, async skipWaiting() { skipped++; }, addEventListener(type, listener) { listeners.set(type, listener); } },
     async fetch(request) {
       requests++;
       if (offline) throw new Error('Offline');
@@ -33,7 +34,8 @@ function harness({ failAsset = false } = {}) {
     },
   });
   return {
-    stores, get requests() { return requests; }, get claimed() { return claimed; },
+    stores, get requests() { return requests; }, get claimed() { return claimed; }, get skipped() { return skipped; },
+    async message(data) { let task; listeners.get('message')({ data, waitUntil(promise) { task = promise; } }); await task; },
     offline() { offline = true; },
     async lifecycle(type) { let task; listeners.get(type)({ waitUntil(promise) { task = promise; } }); await task; },
     fetch(path, mode = 'cors', method = 'GET') {
@@ -49,11 +51,21 @@ await app.lifecycle('install');
 assert.equal(app.requests, build.assets.length);
 assert.ok(app.stores.has('hundred-pwa-old'), 'waiting install must preserve active build');
 assert.equal(app.claimed, false, 'installation must not take over an open form');
+assert.equal(app.skipped, 0, 'installation must not skip waiting');
+await app.message({ type: 'OTHER' });
+assert.equal(app.skipped, 0, 'unrelated messages must not skip waiting');
+await app.message({ type: 'SKIP_WAITING' });
+assert.equal(app.skipped, 1, 'explicit update message skips waiting');
 await app.lifecycle('activate');
 assert.equal(app.stores.has('hundred-pwa-old'), false);
 assert.ok(app.stores.has('other-app'), 'only Hundred shell caches may be deleted');
 assert.equal(app.claimed, true);
 const onlineShell = await (await app.fetch('/', 'navigate')).text();
+const shellHeaders = (await app.fetch('/', 'navigate')).headers;
+assert.equal(shellHeaders.get('x-content-type-options'), 'nosniff');
+assert.equal(shellHeaders.get('x-frame-options'), 'SAMEORIGIN');
+assert.equal(shellHeaders.get('referrer-policy'), 'strict-origin-when-cross-origin');
+assert.match(shellHeaders.get('permissions-policy'), /camera=\(\)/);
 app.offline();
 for (const path of ['/', '/?source=installed', '/#home', '/#resource', '/#settings']) {
   const offlineShell = await (await app.fetch(path, 'navigate')).text();
@@ -95,6 +107,7 @@ if (process.argv.includes('--production')) {
   assert.equal(response.status, 200);
   assert.match(response.headers.get('content-type'), /javascript/);
   assert.match(response.headers.get('cache-control'), /no-store/);
+  assert.match(response.headers.get('content-security-policy'), /default-src 'self'/);
   const generated = await response.text();
   const production = JSON.parse(generated.match(/^const BUILD = (.+);$/m)[1]);
   assert.match(production.version, /^[a-f0-9]{20}$/);
@@ -110,5 +123,12 @@ if (process.argv.includes('--production')) {
   const html = await (await fetch(base + '/')).text();
   assert.match(html, /manifest\.webmanifest/);
   assert.equal((await fetch(base + '/manifest.webmanifest')).status, 200);
+  for (const path of ['/', '/sw.js', '/manifest.webmanifest', production.assets[0]]) {
+    const checked = await fetch(base + path);
+    assert.equal(checked.headers.get('x-content-type-options'), 'nosniff', path);
+    assert.equal(checked.headers.get('x-frame-options'), 'SAMEORIGIN', path);
+    assert.equal(checked.headers.get('referrer-policy'), 'strict-origin-when-cross-origin', path);
+    assert.match(checked.headers.get('permissions-policy'), /camera=\(\)/, path);
+  }
   console.log(`PASS PWA production HTTP: worker headers, generated shell, manifest and ${production.assets.length} assets`);
 }

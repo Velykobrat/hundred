@@ -80,7 +80,7 @@ When at least one Whole exists, Home may show a non-blocking backup reminder. **
 
 The production PWA can work offline after its service worker and app assets have completed an initial online installation. An installable app shortcut is optional and browser support varies. A first page load alone does not guarantee the offline installation has finished; private browsing, storage eviction, clearing site data, or a different origin can affect availability. The cache is not a backup of your data.
 
-Updates download in the background and wait until all Hundred tabs and windows close. Development mode does not register a service worker. See the [PWA guide](docs/pwa.md) for installation requirements, cache policy, limitations, and manual offline/update checks.
+Updates download in the background. When an update is ready, **Update now** reloads the requesting tab and warns about an open editable form. Development mode does not register a service worker. See the [PWA guide](docs/pwa.md) for installation requirements, cache policy, limitations, and manual offline/update checks.
 
 ## Data format and migration
 
@@ -94,7 +94,8 @@ A percentage entered for a measured Part is converted to an absolute amount. Cha
 
 - Up to **20 Wholes**, and **5,000 nodes** and **41 levels** per tree.
 - Measured values must be greater than zero and at most **1,000,000,000**, with up to **6 decimal places**; a comma or dot is accepted as the decimal separator.
-- Names are limited to **120 characters**, units to **20 characters**, and imported backup files to **4 MB**. Browser storage capacity varies.
+- Names are limited to **120 characters** and units to **20 characters**. Browser storage capacity varies.
+- Backup files are limited to **12 MB**, with a **4 million UTF-16 code unit** collection limit and a **2 million code unit** limit per Whole. Export validates the same limits before download. Import adds copies, so enough of the 20 Whole slots must be free.
 - Search shows up to **100 results** and prompts for a more specific query when there are more.
 
 ## Development

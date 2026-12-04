@@ -1,25 +1,26 @@
 # Roadmap
 
-Hundred centers on **Whole → Parts → New Whole**. Improvements should help people understand a Whole, its Parts, and their relationships. This roadmap is directional, not a promise of features or dates.
+Hundred follows **Whole → Parts → New Whole**. This roadmap is directional and does not promise features or dates.
+
+## Current: 1.1.1
+
+Hundred is local-first and supports structural and measured Wholes, nested Parts, JSON backup/import, and offline PWA use. Cards open on tap, enter reorder mode on long press, and expose actions through their menus; keyboard alternatives remain available.
 
 ## Now
 
-- Complete Hundred and BeBetter branding integration.
-- Complete cross-browser and real-device QA before 1.0, including offline use.
-- Synchronize documentation and screenshots with the current app.
-- Audit code quality, dead code, dependencies, and configuration.
-- Prepare the 1.0.0 release candidate.
+- Monitor PWA updates, backup reliability, and dependency security.
+- Validate accessibility with keyboards, screen readers, zoom, and real devices.
+- Improve backup and recovery reliability and clarify existing limits.
+- Maintain release checks, documentation, and security baselines.
 
 ## Next
 
-- Refine search and make adding or editing several structural Parts faster.
-- Improve backup clarity and recovery guidance.
-- Evaluate whether the existing map and structural list would benefit from an additional tree view.
-- Broaden accessibility and assistive-technology coverage.
+- Explore optional templates that do not constrain the Whole–Parts model.
+- Improve editing and navigation for larger structures.
+- Evaluate structured CSV and XLSX import with clear validation.
 
 ## Later
 
-- Consider richer metadata and optional export formats when they clarify a Whole or its Parts.
-- Explore ways to make existing color and icon choices more useful, including simple patterns where they improve distinction.
-- Explore templates and examples without imposing a single way to use Hundred.
-- Consider optional sharing or synchronization only if it supports the local-first product direction; accounts and cloud services are not required today.
+- Explore optional sharing that respects the local-first model.
+- Evaluate AI-assisted structuring with user control over changes.
+- Explore community and ecosystem integrations where useful.

@@ -93,6 +93,10 @@ svg { flex-shrink: 0; }
 .brand-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--accent); margin-top: 12px; }
 .history-controls { display: flex; gap: 6px; font-size: 23px; }
 .save-status { margin-bottom: 22px; overflow-wrap: anywhere; }
+.pwa-update { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; padding: 10px 14px; margin-bottom: 12px; border: 1px solid var(--border-strong); border-radius: 14px; background: var(--surface); color: var(--foreground); font-size: 13px; }
+.pwa-update p { flex: 1 1 180px; }
+.pwa-update button { color: var(--accent-text); font-weight: 600; padding: 0 8px; }
+.pwa-update .pwa-update-error { flex-basis: 100%; color: var(--foreground); }
 .status-toast { position: fixed; z-index: 40; top: calc(76px + env(safe-area-inset-top)); left: 50%; transform: translateX(-50%); max-width: min(90vw, 480px); padding: 10px 14px; border: 1px solid var(--border-strong); border-radius: 12px; background: var(--surface); color: var(--foreground); box-shadow: 0 6px 20px #0003; font-size: 13px; overflow-wrap: anywhere; pointer-events: none; }
 .save-status p:empty { margin: 0; }
 .backup-reminder { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 20px; padding: 16px; margin-bottom: 20px; }

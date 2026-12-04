@@ -4,6 +4,18 @@ Meaningful changes to Hundred are recorded here. Earlier release history has not
 
 ## [Unreleased]
 
+## [1.1.1]
+
+### Changed
+
+- Added an explicit PWA update action with safeguards for unfinished edits.
+- Hardened security headers, dependency auditing, and accessibility coverage.
+- Normalized structural node weights and reduced unnecessary tree copying.
+
+### Fixed
+
+- Made backup export validate the same limits and structure as import, including multilingual backups larger than 4 MB.
+
 ## [1.1.0] - 2026-11-26
 
 ### Changed
