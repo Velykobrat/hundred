@@ -6,6 +6,7 @@ test("a new visitor sees onboarding and can start a whole", async ({ page }) => 
   await expect(page.getByRole("heading", { name: /Розклади ціле на частини/ })).toBeVisible();
   await expect(page.getByText("Тут поки немає цілих.")).toBeVisible();
   await page.getByRole("button", { name: "Створити перше ціле" }).click();
+  await page.getByRole("button", { name: /Створити з нуля/ }).click();
   await expect(page.getByRole("heading", { name: "Нове ціле" })).toBeVisible();
   await expect(page.getByLabel("Кількість — необов’язково")).toBeEmpty();
 });

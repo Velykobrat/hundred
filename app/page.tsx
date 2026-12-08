@@ -15,6 +15,7 @@ import { encodeCollection, prepareBackup, MAX_DOCUMENTS, type Collection } from 
 import { useDocument } from "../src/lib/use-document";
 import { useBackupReminder } from "../src/lib/use-backup-reminder";
 import { useScreen } from "../src/lib/use-screen";
+import { getTemplates } from "../src/lib/templates";
 import BottomNavigation, { type Screen } from "../src/components/BottomNavigation";
 import SettingsPanel from "../src/components/SettingsPanel";
 import HomeScreen from "../src/components/screens/HomeScreen";
@@ -22,6 +23,7 @@ import CreateWholeScreen from "../src/components/screens/CreateWholeScreen";
 import WholeScreen from "../src/components/screens/WholeScreen";
 import WorkspaceDialogs from "../src/components/WorkspaceDialogs";
 import Icon from "../src/components/Icon";
+import { NewWholeChoice, TemplateLibrary, TemplatePreview } from "../src/components/TemplateScreens";
 
 function StatusToast({ message, past, future }: { message: string; past: unknown; future: unknown }) {
   const toast = useRef<HTMLDivElement>(null);
@@ -37,7 +39,7 @@ function StatusToast({ message, past, future }: { message: string; past: unknown
 }
 
 function Workspace() {
-  const { t, translateMessage } = usePreferences();
+  const { t, translateMessage, language } = usePreferences();
   const workspace = useDocument();
   const backupReminder = useBackupReminder(workspace.collection.documents.length);
   const { root, pathIds } = workspace.document;
@@ -51,6 +53,10 @@ function Workspace() {
   const [importing, setImporting] = useState(false);
   const [adding, setAdding] = useState(false);
   const [actionError, setActionError] = useState("");
+  const [choiceOpen, setChoiceOpen] = useState(false);
+  const [selectedTemplateId, setSelectedTemplateId] = useState<string | null>(null);
+  const templates = useMemo(() => getTemplates(language), [language]);
+  const selectedTemplate = templates.find(template => template.id === selectedTemplateId);
   const current = useMemo(() => root ? findNodeById(root, pathIds.at(-1) ?? root.id) : null, [root, pathIds]);
   const path = useMemo(() => root ? pathIds.map((id) => findNodeById(root, id)).filter((node): node is Node => node !== null) : [], [root, pathIds]);
   const partsCount = useMemo(() => root ? countParts(root) : 0, [root]);
@@ -68,6 +74,7 @@ function Workspace() {
   const atLimit = path.length >= 41 || partsCount >= 4999;
 
   function clearDialogs() {
+    setChoiceOpen(false);
     setAdding(false);
     setEditingId(null);
     setDeletingId(null);
@@ -122,7 +129,20 @@ function Workspace() {
     else moveActionPart(direction);
   }
   function selectDocument(id: string | null) {
+    if (id === null) { setChoiceOpen(true); return; }
     workspace.select(id);
+    goToScreen("resource");
+  }
+  function startFromScratch() {
+    const issue = workspace.select(null);
+    if (issue) { setActionError(issue); setChoiceOpen(false); return; }
+    goToScreen("resource");
+  }
+  function useTemplate() {
+    if (!selectedTemplate) return;
+    const name = selectedTemplate.document.root!.name;
+    const issue = workspace.createFromTemplate(selectedTemplate.document, t("Створено з шаблону «{name}»", { name }));
+    if (issue) { setActionError(issue); return; }
     goToScreen("resource");
   }
   function openSearchResult(id: string, nextPath: string[]) {
@@ -211,7 +231,7 @@ function Workspace() {
   return (
     <main className="hundred-app min-h-screen px-4 py-5 text-white sm:px-8 sm:py-8">
       <div className="mx-auto max-w-7xl">
-        <PwaRegistration hasEditableForm={(screen === "resource" && !root) || adding || Boolean(editingId) || importing} dialogKey={adding ? "add" : editingId ? `edit-${editingId}` : importing ? "import" : actionsId ? `actions-${actionsId}` : showingPath ? "levels" : deletingWhole ? "delete-whole" : deletingId ? `delete-${deletingId}` : null} />
+        <PwaRegistration hasEditableForm={(screen === "resource" && !root) || adding || Boolean(editingId) || importing} dialogKey={choiceOpen ? "new-whole-choice" : adding ? "add" : editingId ? `edit-${editingId}` : importing ? "import" : actionsId ? `actions-${actionsId}` : showingPath ? "levels" : deletingWhole ? "delete-whole" : deletingId ? `delete-${deletingId}` : null} />
         <header className={`app-header${screen === "home" ? " home-header" : ""}`}>
           <button type="button" onClick={() => screen === "home" ? window.scrollTo({ top: 0, behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" }) : goToScreen("home")} className="brand" aria-label={t(screen === "home" ? "Hundred — нагору" : "Hundred — на головну")}>
             <svg className="brand-mark" viewBox="300 318 650 616" aria-hidden="true" focusable="false">
@@ -221,7 +241,7 @@ function Workspace() {
             <span className="brand-wordmark">Hundred<span className="brand-dot" aria-hidden="true" /></span>
           </button>
           <div className="app-header-actions">
-          {screen === "home" && <button type="button" className="home-header-create" aria-label={t("Нове ціле")} disabled={workspace.collection.documents.length >= MAX_DOCUMENTS} onClick={() => selectDocument(null)}><Icon name="plus" /><span>{t("Нове ціле")}</span></button>}
+          {screen === "home" && <button type="button" className="home-header-create" aria-label={t("Нове ціле")} onClick={() => selectDocument(null)}><Icon name="plus" /><span>{t("Нове ціле")}</span></button>}
           {screen === "resource" ? <div className="history-controls">
             <button type="button" onClick={() => { clearDialogs(); workspace.undo(); }} disabled={!workspace.past.length} className="icon-button" title={t("Скасувати останню зміну")} aria-label={t("Скасувати останню зміну")}>↶</button>
             <button type="button" onClick={() => { clearDialogs(); workspace.redo(); }} disabled={!workspace.future.length} className="icon-button" title={t("Повторити скасовану зміну")} aria-label={t("Повторити скасовану зміну")}>↷</button>
@@ -241,6 +261,9 @@ function Workspace() {
 
         {screen === "settings" && <SettingsPanel count={workspace.collection.documents.length} storageError={workspace.storageError} canExport={workspace.collection.documents.length > 0 || Boolean(workspace.storageError)} onExport={downloadBackup} onImport={() => setImporting(true)} />}
 
+        {screen === "templates" && <TemplateLibrary templates={templates} returnId={selectedTemplateId} onBack={() => { goToScreen("home"); setChoiceOpen(true); }} onPreview={id => { setSelectedTemplateId(id); goToScreen("template-preview"); }} />}
+        {screen === "template-preview" && (selectedTemplate ? <TemplatePreview template={selectedTemplate} full={workspace.collection.documents.length >= MAX_DOCUMENTS} error={translateMessage(actionError)} onBack={() => goToScreen("templates")} onHome={() => goToScreen("home")} onUse={useTemplate} /> : <TemplateLibrary templates={templates} returnId={null} onBack={() => goToScreen("home")} onPreview={id => { setSelectedTemplateId(id); goToScreen("template-preview"); }} />)}
+
         {screen === "resource" && (!root ? (
           <CreateWholeScreen count={workspace.collection.documents.length} onCancel={() => goToScreen("home")} onSubmit={handleCreateWhole} />
         ) : current ? (
@@ -252,6 +275,7 @@ function Workspace() {
           visibility={{ deletingWhole, adding, importing, onActionsId: setActionsId, onEditingId: setEditingId, onDeletingId: setDeletingId, onDeletingWhole: setDeletingWhole, onAdding: setAdding, onImporting: setImporting }}
           actions={{ onOpenAction: openActionNode, onMove: moveAction, onDuplicate: handleDuplicateWhole, onAddPart: handleAddPart, onEditNode: handleEditNode, onDeleteWhole: handleDeleteWhole, onDeletePart: handleDeletePart, onImport: handleImport }}
         />
+        {choiceOpen && <NewWholeChoice onClose={() => setChoiceOpen(false)} onScratch={startFromScratch} onTemplates={() => { setSelectedTemplateId(null); goToScreen("templates"); }} />}
       </div>
       <BottomNavigation screen={screen} onNavigate={goToScreen} />
     </main>

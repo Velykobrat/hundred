@@ -32,6 +32,7 @@ test("mobile header geometry stays consistent across main screens", async ({ pag
   }
 
   await page.locator(".home-header-create").tap();
+  await page.getByRole("button", { name: /Створити з нуля/ }).tap();
   await page.getByLabel("Назва", { exact: true }).fill("Company");
   await page.getByRole("button", { name: "Створити ціле", exact: true }).tap();
   await expect(page.getByRole("heading", { name: "Company", level: 1 })).toBeVisible();

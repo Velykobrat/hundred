@@ -40,6 +40,7 @@ test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true
 test("name counter updates for creation and editing without changing the limit", async ({ page }) => {
   await page.goto("/");
   await page.locator(".home-header-create").click();
+  await page.getByRole("button", { name: /Створити з нуля/ }).click();
   const name = page.getByLabel("Назва", { exact: true });
   await expect(page.getByText("0 / 120")).toBeVisible();
   await name.fill("Company");
@@ -196,6 +197,7 @@ test("mobile Home header stays visible, scrolls to top and opens creation", asyn
   await page.getByRole("button", { name: "Головна", exact: true }).click();
   for (let i = 1; i <= 5; i++) {
     await page.locator(".home-header-create").click();
+    await page.getByRole("button", { name: /Створити з нуля/ }).click();
     await page.getByLabel("Назва", { exact: true }).fill(`Whole ${i}`);
     await page.getByRole("button", { name: "Створити ціле", exact: true }).click();
     await page.getByRole("button", { name: "Головна", exact: true }).click();
@@ -233,5 +235,6 @@ test("mobile Home header stays visible, scrolls to top and opens creation", asyn
   await expect(create).toBeFocused();
   await expect(create).toHaveCSS("outline-style", "solid");
   await create.press("Enter");
+  await page.getByRole("button", { name: /Створити з нуля/ }).click();
   await expect(page.getByRole("heading", { name: "Нове ціле" })).toBeVisible();
 });

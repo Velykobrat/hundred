@@ -3,9 +3,9 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 const temp = new URL('./.cache/', import.meta.url);
 mkdirSync(temp, { recursive: true });
-for (const name of ['id', 'search', 'i18n', 'backup-reminder', 'node-icon', 'node-color', 'node-mode', 'tree', 'document', 'history', 'treemap', 'collection', 'starter-collection', 'collection-storage', 'percentage']) {
+for (const name of ['id', 'search', 'i18n', 'backup-reminder', 'node-icon', 'node-color', 'node-mode', 'tree', 'document', 'history', 'treemap', 'collection', 'templates', 'starter-collection', 'collection-storage', 'percentage']) {
   const source = readFileSync(new URL(`../src/lib/${name}.ts`, import.meta.url), 'utf8');
-  const js = stripTypeScriptTypes(source).replace(/from "\.\/(node-icon|node-color|node-mode|tree|document|collection|starter-collection|percentage)"/g, 'from "./$1.mjs"');
+  const js = stripTypeScriptTypes(source).replace(/from "\.\/(id|node-icon|node-color|node-mode|tree|document|collection|templates|starter-collection|percentage)"/g, 'from "./$1.mjs"');
   writeFileSync(new URL(`${name}.mjs`, temp), js);
 }
 const { createNode, addPart, parseValue, remaining, sumValues, editPart, deletePart, decodeDocument, encodeDocument, normalizeDocument } = await import(new URL('document.mjs', temp));
@@ -17,10 +17,47 @@ const { decodeStoredCollection, writeCollection, initializeCollection, InvalidSt
 const { parsePercent, percentToValue, valueToPercent } = await import(new URL('percentage.mjs', temp));
 const { createId } = await import(new URL('id.mjs', temp));
 const { updateNodeById, movePartTo } = await import(new URL('tree.mjs', temp));
+const { getTemplates, cloneTemplate } = await import(new URL('templates.mjs', temp));
+const { createStarterCollection } = await import(new URL('starter-collection.mjs', temp));
 const node = (id, value, children = []) => ({ mode: 'measured', id, name: id, value, unit: 'грн', children });
 const root = node('root', 100, [node('a', 60, [node('nested', 25)]), node('b', 30)]);
 let tested = 0;
 function check(name, callback) { callback(); tested++; console.log(`PASS ${name}`); }
+check('Eight localized templates validate and create independent, fresh-ID copies', () => {
+  const allIds = node => [node.id, ...node.children.flatMap(allIds)];
+  for (const language of ['uk', 'en']) {
+    const templates = getTemplates(language);
+    assert.equal(templates.length, 8);
+    assert.equal(new Set(templates.map(item => item.id)).size, 8);
+    for (const template of templates) {
+      assert.deepEqual(decodeDocument(encodeDocument(template.document)), template.document);
+      let n = 0;
+      const first = cloneTemplate(template, () => `fresh-${n++}`);
+      const second = cloneTemplate(template, () => `fresh-${n++}`);
+      assert.deepEqual(first.pathIds, [first.root.id]);
+      assert.deepEqual(second.pathIds, [second.root.id]);
+      const source = new Set(allIds(template.document.root));
+      const firstIds = new Set(allIds(first.root));
+      const secondIds = new Set(allIds(second.root));
+      assert.equal(firstIds.size, allIds(first.root).length);
+      assert([...firstIds].every(id => !source.has(id) && !secondIds.has(id)));
+      assert.deepEqual(decodeDocument(encodeDocument(first)), first);
+    }
+  }
+  const uk = getTemplates('uk');
+  const en = getTemplates('en');
+  assert.equal(uk[0].document.root.name, 'Моє життя');
+  assert.equal(en[0].document.root.name, 'My life');
+  assert.equal(en.find(item => item.id === 'week').document.root.unit, 'h');
+  assert.equal(uk.find(item => item.id === 'week').document.root.unit, 'год');
+  assert.equal(en.find(item => item.id === 'week').document.root.children.reduce((sum, node) => sum + node.value, 0), 143);
+  let n = 0;
+  const starters = createStarterCollection(() => `starter-copy-${n++}`);
+  assert.deepEqual(starters.documents.map(item => item.root.name), ['Моє життя', 'Місячний бюджет']);
+  const all = starters.documents.flatMap(item => allIds(item.root));
+  assert.equal(new Set(all).size, all.length);
+  assert.deepEqual(decodeCollection(encodeCollection(starters)), starters);
+});
 check('Backup policy round-trips normal collections and enforces the shared byte limit', () => {
   const collection = putDocument(emptyCollection, { root, pathIds: ['root', 'a'] });
   const raw = prepareBackup(encodeCollection(collection));

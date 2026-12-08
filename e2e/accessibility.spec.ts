@@ -17,6 +17,8 @@ test("keyboard navigation creates a Whole and opens and closes a dialog", async 
   await expect(create).toBeFocused();
   await expect(create).toHaveCSS("outline-style", "solid");
   await page.keyboard.press("Enter");
+  await expect(page.getByRole("dialog", { name: "Нове ціле" })).toBeVisible();
+  await page.getByRole("button", { name: /Створити з нуля/ }).press("Enter");
   const name = page.getByLabel("Назва", { exact: true });
   await expect(name).toBeFocused();
   await page.keyboard.type("Keyboard company");
@@ -43,6 +45,7 @@ test("keyboard navigation creates a Whole and opens and closes a dialog", async 
 test("invalid form fields expose errors and receive focus", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Створити перше ціле" }).click();
+  await page.getByRole("button", { name: /Створити з нуля/ }).click();
   const name = page.getByLabel("Назва", { exact: true });
   await page.getByRole("button", { name: "Створити ціле", exact: true }).click();
   await expect(name).toHaveAttribute("aria-invalid", "true");

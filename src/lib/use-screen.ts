@@ -1,10 +1,10 @@
 "use client";
 import { useSyncExternalStore } from "react";
 
-export type Screen = "home" | "resource" | "settings";
+export type Screen = "home" | "resource" | "settings" | "templates" | "template-preview";
 function readScreen(): Screen {
   const value = window.location.hash.slice(1);
-  return value === "resource" || value === "settings" ? value : "home";
+  return value === "resource" || value === "settings" || value === "templates" || value === "template-preview" ? value : "home";
 }
 function subscribe(listener: () => void) {
   window.addEventListener("hashchange", listener);

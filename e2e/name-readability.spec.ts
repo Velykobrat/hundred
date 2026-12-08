@@ -6,6 +6,7 @@ test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true
 test("long names remain intact while cards and forms stay compact", async ({ page }) => {
   await page.goto("/");
   await page.locator(".home-header-create").click();
+  await page.getByRole("button", { name: /Створити з нуля/ }).click();
   const input = page.getByLabel("Назва", { exact: true });
   const hint = page.getByText("Коротша назва краще читається на картці.");
   await input.fill("A".repeat(40));

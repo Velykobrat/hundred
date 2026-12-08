@@ -32,6 +32,10 @@ A Measured Whole has a positive quantity and a unit, such as a budget of 50,000 
 
 A Structural Whole can contain another Structural Whole or a Measured Whole. For example: **Organization → Department → Department budget → Rent**. A Measured Whole contains measured Parts with the same unit.
 
+## Templates
+
+Hundred 1.2.0 offers eight bundled templates in the New Whole flow. Start from scratch or filter and preview a ready-made structure, then create an independent local copy editable like any other Whole. Template content uses the interface language selected when the copy is created; changing language later does not rename it. Templates work offline after the PWA is installed.
+
 ## Key features
 
 - Nested Wholes and Parts, with navigation to ancestors and neighboring Parts.

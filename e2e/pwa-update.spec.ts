@@ -81,6 +81,7 @@ test("creating a Whole warns before updating", async ({ page }) => {
   await mockWorker(page, "success");
   await page.goto("/");
   await page.getByRole("button", { name: "Створити перше ціле" }).click();
+  await page.getByRole("button", { name: /Створити з нуля/ }).click();
   await page.getByLabel("Назва", { exact: true }).fill("Unsaved Whole");
   await page.getByRole("button", { name: "Оновити зараз" }).focus();
   await page.keyboard.press("Enter");

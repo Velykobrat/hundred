@@ -8,6 +8,7 @@ Before download, export runs the same size and structure validation as import. I
 
 ## Deferred engineering work
 
+- **DEFERRED / LOW:** First-launch initialization is not atomic across simultaneous browser tabs. Two tabs opened at the exact same first-launch moment could theoretically race while checking and writing localStorage. The existing conflict check reduces but does not eliminate this race.
 - `addPart` validates by serializing and decoding a Whole. This preserves strict invariants but costs a full traversal and allocation; retain it until an equally strict alternative is tested.
 - Tree searches and counts still traverse nested data; profile large valid trees before adding state indexes or caches.
 - An application-wide Content Security Policy needs a separately tested hash or nonce strategy for the inline preference bootstrap, Next.js and the offline shell. The existing worker-specific policy remains in place.

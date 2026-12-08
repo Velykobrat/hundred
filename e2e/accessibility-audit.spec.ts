@@ -13,6 +13,8 @@ test("core screens and dialogs have no automated WCAG violations", async ({ page
   await audit(page);
   await page.getByRole("button", { name: "Створити перше ціле" }).click();
   await audit(page);
+  await page.getByRole("button", { name: /Створити з нуля/ }).click();
+  await audit(page);
   await page.getByLabel("Назва", { exact: true }).fill("Team");
   await page.getByRole("button", { name: "Створити ціле", exact: true }).click();
   await addPart(page, "Member");

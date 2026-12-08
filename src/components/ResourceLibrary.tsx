@@ -141,7 +141,7 @@ export default function ResourceLibrary({ collection, onOpen, onActions, onOpenR
   const [gridSession, setGridSession] = useState(0);
   return <section className="resource-library" aria-label={t("Твої збережені цілі. Обери ціле або створи нове.")}>
     <LibraryIntro />
-    {collection.documents.length > 0 && <WholeSearch collection={collection} query={query} onQueryChange={setQuery} onOpen={onOpenResult} onCreate={onCreate} full={full} onSearchFocus={() => setGridSession(session => session + 1)} />}
+    {collection.documents.length > 0 && <WholeSearch collection={collection} query={query} onQueryChange={setQuery} onOpen={onOpenResult} onCreate={onCreate} onSearchFocus={() => setGridSession(session => session + 1)} />}
     {collection.documents.length ? <>
       {!query.trim() && <WholeGrid key={gridSession} collection={collection} onOpen={onOpen} onActions={onActions} onReorder={onReorder} />}
       {full && <p className="parts-note">{t("Збережено всі")}{" "}{MAX_DOCUMENTS} {" "}{t("цілих. Щоб додати нове, видали одне з наявних.")}</p>}

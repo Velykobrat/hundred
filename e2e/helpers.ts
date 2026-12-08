@@ -6,6 +6,7 @@ export async function createWhole(page: Page, name: string, amount?: string) {
   const create = page.locator(".home-header-create");
   if (await create.isVisible()) await create.click();
   else await page.getByRole("button", { name: "Створити перше ціле" }).click();
+  await page.getByRole("button", { name: /Створити з нуля/ }).click();
   await page.getByLabel("Назва", { exact: true }).fill(name);
   if (amount !== undefined) {
     await page.getByLabel("Кількість — необов’язково").fill(amount);

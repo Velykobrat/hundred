@@ -16,6 +16,7 @@ async function expectSafeInitialFocus(page: Page, dialog: Locator, name: Locator
 test("touch forms do not autofocus text and dialogs restore focus", async ({ page }) => {
   await page.goto("/");
   await page.locator(".home-header-create").tap();
+  await page.getByRole("button", { name: /Створити з нуля/ }).tap();
   const wholeName = page.getByLabel("Назва", { exact: true });
   await expect(wholeName).not.toBeFocused();
   await wholeName.tap();

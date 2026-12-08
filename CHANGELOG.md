@@ -4,6 +4,14 @@ Meaningful changes to Hundred are recorded here. Earlier release history has not
 
 ## [Unreleased]
 
+## [1.2.0] - Unreleased
+
+### Added
+
+- Eight local, localized templates with category filters and previews in the New Whole flow.
+- Independent editable copies with fresh IDs, including the two first-launch examples.
+- Choice between starting from scratch and using a template, with bundled offline access and unchanged v3 storage.
+
 ## [1.1.1]
 
 ### Changed
