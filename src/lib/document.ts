@@ -7,6 +7,7 @@ import { findNodeById, updateNodeById } from "./tree";
 export const STORAGE_KEY = "hundred.document.v1";
 export const SCALE = 1_000_000;
 export const MAX_VALUE = 1_000_000_000;
+export const MAX_DOCUMENT_LENGTH = 2_000_000;
 export type Document = { root: Node | null; pathIds: string[] };
 export type FieldErrors = { name?: string; value?: string; unit?: string };
 export const emptyDocument: Document = { root: null, pathIds: [] };
@@ -75,7 +76,7 @@ export function deletePart(root: Node, id: string): Node {
 }
 
 export function decodeDocument(raw: string): Document {
-  if (raw.length > 2_000_000) throw new Error("Ціле завелике: до 2 мільйонів одиниць UTF-16.");
+  if (raw.length > MAX_DOCUMENT_LENGTH) throw new Error("Ціле завелике: до 2 мільйонів одиниць UTF-16.");
   const data = JSON.parse(raw);
   if (!data || ![1, 3].includes(data.version) || !Array.isArray(data.pathIds)) throw new Error("Невідома версія збереження.");
   const ids = new Set<string>();

@@ -2,13 +2,13 @@
 
 Hundred follows **Whole → Parts → New Whole**. This roadmap is directional and does not promise features or dates.
 
-## Current stable: 1.1.1
+## Current stable: 1.2.0
 
 Hundred is local-first and supports structural and measured Wholes, nested Parts, JSON backup/import, and offline PWA use. Cards open on tap, enter reorder mode on long press, and expose actions through their menus; keyboard alternatives remain available.
 
 ## Now
 
-- Review 1.2.0 with bundled, localized templates in the New Whole flow.
+- Review the 1.3.0 measured experience and visual identity changes before release.
 - Monitor PWA updates, backup reliability, and dependency security.
 - Validate accessibility with keyboards, screen readers, zoom, and real devices.
 - Improve backup and recovery reliability and clarify existing limits.

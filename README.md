@@ -28,27 +28,30 @@ A Structural Whole needs only a name. Use one for a hierarchy, list, organizatio
 
 ### Measured Whole
 
-A Measured Whole has a positive quantity and a unit, such as a budget of 50,000 UAH or a week of 168 hours. Its Parts use the same unit and can be entered as amounts or percentages. Their total cannot exceed the Whole. A proportional treemap shows the Parts and remaining capacity; open a Part to divide it further.
+A Measured Whole has a positive quantity and a unit, such as a budget of 50,000 UAH or a week of 168 hours. Its Parts use the same unit and can be entered as amounts or percentages. Their total cannot exceed the Whole. Distribution shows readable values, percentages, bars, and remaining capacity; the icon-only Map shows proportions and lets you open a Part to divide it further.
 
 A Structural Whole can contain another Structural Whole or a Measured Whole. For example: **Organization → Department → Department budget → Rent**. A Measured Whole contains measured Parts with the same unit.
 
 ## Templates
 
-Hundred 1.2.0 offers eight bundled templates in the New Whole flow. Start from scratch or filter and preview a ready-made structure, then create an independent local copy editable like any other Whole. Template content uses the interface language selected when the copy is created; changing language later does not rename it. Templates work offline after the PWA is installed.
+Hundred offers eight bundled templates in the New Whole flow. Start from scratch or filter and preview a ready-made structure, then create an independent local copy editable like any other Whole. Template content uses the interface language selected when the copy is created; changing language later does not rename it. Templates work offline after the PWA is installed.
 
 ## Key features
 
 - Nested Wholes and Parts, with navigation to ancestors and neighboring Parts.
-- Structural cards or lists and a proportional treemap for measured Parts.
+- Structural cards or lists, plus Distribution and an icon-only Map for measured Parts.
 - Local search across saved Wholes and nested Parts, with paths to results.
 - Reorder saved Wholes and sibling Parts; lock a Part to prevent opening it until unlocked.
 - Edit and duplicate Wholes, and undo or redo changes.
 - Mobile swipe navigation, a floating Add Part action, and a sticky header.
-- Optional colors and icons; keyboard-accessible forms and navigation.
+- Automatic icons and colors with manual overrides; child colors follow the parent color family.
+- Keyboard-accessible forms and navigation.
 - Local-first autosave, JSON backup/import, and offline PWA support.
 - Ukrainian and English interface; light, dark, and system themes.
 
 ## Screenshots
+
+These screenshots were captured before 1.3.0; measured views and visual styling have since changed.
 
 ### Structural Whole
 
@@ -93,6 +96,8 @@ The current storage and export format is **v3**, with an explicit structural or 
 The localStorage key `hundred.document.v1` is retained for compatibility; existing data is read without manual migration and the next save writes v3. Invalid saved data is not overwritten automatically. Imported Wholes receive new IDs. Undo/redo history is in memory and does not persist across reloads.
 
 A percentage entered for a measured Part is converted to an absolute amount. Changing its parent's quantity does not automatically recalculate its Parts. Editing preserves a node's type and unit; changing either after creation is not currently supported. Colors and icons are optional v3 attributes and are included in backups and undo/redo.
+
+When updating to 1.3.0, existing nodes using Auto may receive a different automatic icon or color once because the visual-selection algorithm changed. Manual icon and color choices remain unchanged. Thereafter, Auto visuals remain stable across reload, duplication, export/import, renaming, reordering, and interface-language changes.
 
 ## Technical limits
 

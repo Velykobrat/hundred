@@ -8,13 +8,13 @@ import { usePreferences } from "../lib/use-preferences";
 import type { Node, LayoutItem } from "../types/node";
 import { createTreemap } from "../lib/treemap";
 import { remaining } from "../lib/document";
-import { getNodeColor } from "../lib/format";
+import { resolveNodeVisual, type NodeVisual } from "../lib/node-visual";
 import { useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent } from "react";
 
 const LONG_PRESS_MS = 500;
 const LONG_PRESS_MOVE_TOLERANCE = 10;
 
-function StructuralCard({ child, active, onOpen, onActions, onToggleLock, onStart, onMove, onEnd }: { child: Node; active: boolean; onOpen: (node: Node) => void; onActions: (id: string) => void; onToggleLock: (node: Node) => void; onStart: (id: string) => void; onMove: (x: number, y: number) => void; onEnd: (cancelled: boolean) => void }) {
+function StructuralCard({ child, visual, active, onOpen, onActions, onToggleLock, onStart, onMove, onEnd }: { child: Node; visual: NodeVisual; active: boolean; onOpen: (node: Node) => void; onActions: (id: string) => void; onToggleLock: (node: Node) => void; onStart: (id: string) => void; onMove: (x: number, y: number) => void; onEnd: (cancelled: boolean) => void }) {
   const { t } = usePreferences();
   const metadataId = useId();
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -95,7 +95,7 @@ function StructuralCard({ child, active, onOpen, onActions, onToggleLock, onStar
     if (pointer.current?.id === event.pointerId) { const dragging = pointer.current.dragging; pointer.current = null; if (dragging) onEnd(cancelled); }
     clearTimer();
   }
-  return <div data-reorder-id={child.id} className="surface structural-card" style={{ "--part-color": getNodeColor(child) } as CSSProperties}>
+  return <div data-reorder-id={child.id} className="surface structural-card" style={{ "--part-color": visual.color } as CSSProperties}>
     <button ref={button} type="button" className="structural-card-open" aria-label={t("Відкрити «{p0}»", {p0: child.name})} aria-disabled={Boolean(child.locked)} aria-describedby={isMeasuredNode(child) ? metadataId : undefined}
       onPointerDown={start} onPointerMove={move} onPointerUp={event => end(event)} onPointerCancel={event => end(event, true)}
       onContextMenu={(event) => event.preventDefault()}
@@ -103,15 +103,15 @@ function StructuralCard({ child, active, onOpen, onActions, onToggleLock, onStar
         if (suppressClick.current && event.detail !== 0) { suppressClick.current = false; return; }
         if (!active && !child.locked) onOpen(child);
       }}>
-      <span className="structural-card-utility" aria-hidden="true">{child.icon && <Icon name={child.icon} style={{ color: getNodeColor(child) }} />}</span><span className="structural-card-title"><strong>{child.name}</strong></span>{isMeasuredNode(child) && <span id={metadataId}><NodeMetadata node={child} /></span>}
+      <span className="structural-card-utility" aria-hidden="true"><Icon name={visual.icon} style={{ color: visual.color }} /></span><span className="structural-card-title"><strong>{child.name}</strong></span>{isMeasuredNode(child) && <span id={metadataId}><NodeMetadata node={child} /></span>}
     </button>
     <PartLock node={child} onToggle={onToggleLock} />
     <button type="button" data-actions-trigger className="icon-button structural-card-actions" aria-label={t("Дії для «{p0}»", {p0: child.name})} onClick={() => onActions(child.id)}><Icon name="more" /></button>
   </div>;
 }
 
-type Props = { node: Node; onOpen: (node: Node) => void; onActions: (id: string) => void; onToggleLock: (node: Node) => void; onReorder: (id: string, target: number) => void; onReorderStart: () => void };
-function StructuralGrid({ node, onOpen, onActions, onToggleLock, onReorder, onReorderStart }: Props) {
+type Props = { node: Node; parentVisual?: NodeVisual; onOpen: (node: Node) => void; onActions: (id: string) => void; onToggleLock: (node: Node) => void; onReorder: (id: string, target: number) => void; onReorderStart: () => void };
+function StructuralGrid({ node, parentVisual, onOpen, onActions, onToggleLock, onReorder, onReorderStart }: Props) {
   const { t } = usePreferences();
   const [active, setActive] = useState(false);
   const grid = useRef<HTMLElement>(null);
@@ -139,128 +139,42 @@ function StructuralGrid({ node, onOpen, onActions, onToggleLock, onReorder, onRe
   }
   return <section ref={grid} aria-label={t("Структура частин")} className={`structural-grid${active ? " is-reordering" : ""}`}>
     {active && <span className="sr-only" role="status">{t("Режим перестановки")}</span>}
-    {node.children.map(child => <StructuralCard key={child.id} child={child} active={active} onOpen={onOpen} onActions={onActions} onToggleLock={onToggleLock} onStart={start} onMove={move} onEnd={end} />)}
+    {node.children.map(child => <StructuralCard key={child.id} child={child} visual={resolveNodeVisual(child, parentVisual ?? resolveNodeVisual(node))} active={active} onOpen={onOpen} onActions={onActions} onToggleLock={onToggleLock} onStart={start} onMove={move} onEnd={end} />)}
   </section>;
 }
 
-export default function Treemap({ node, onOpen, onActions, onToggleLock, onReorder, onReorderStart }: Props) {
-  const { t, formatNumber, formatPercent } = usePreferences();
-  if (!isMeasuredNode(node)) return <StructuralGrid key={node.id} node={node} onOpen={onOpen} onActions={onActions} onToggleLock={onToggleLock} onReorder={onReorder} onReorderStart={onReorderStart} />;
+export default function Treemap({ node, parentVisual, onOpen, onActions, onToggleLock, onReorder, onReorderStart }: Props) {
+  const { t, language, formatNumber, formatPercent } = usePreferences();
+  if (!isMeasuredNode(node)) return <StructuralGrid key={node.id} node={node} parentVisual={parentVisual} onOpen={onOpen} onActions={onActions} onToggleLock={onToggleLock} onReorder={onReorder} onReorderStart={onReorderStart} />;
   const totalValue = node.value;
+  const unit = node.unit;
+  const visual = parentVisual ?? resolveNodeVisual(node);
   const free = remaining(node);
   const items: LayoutItem[] = node.children.map((child) => ({ node: child, x: 0, y: 0, width: 0, height: 0 }));
-  if (free > 0) items.push({ node: { mode: "measured", id: "__remaining__", name: t("Вільно"), value: free, unit: node.unit, children: [] }, x: 0, y: 0, width: 0, height: 0, isRemaining: true });
+  if (free > 0) items.push({ remainingValue: free, x: 0, y: 0, width: 0, height: 0, isRemaining: true });
   const layout = createTreemap(items);
   return (
           <section aria-label={t("Карта частин цілого")} className="resource-map relative aspect-square w-full overflow-hidden rounded-[24px] border border-white/10 bg-neutral-900">
             {layout.map(
-              ({
-                node,
-                x,
-                y,
-                width,
-                height,
-                isRemaining,
-              }) => {
-                if (!isMeasuredNode(node)) return null;
-                const percent = (node.value / totalValue) * 100;
-
-                const area = width * height;
-
-                const showFullInfo =
-                  !isRemaining && area >= 650;
-
-                const showCompactInfo =
-                  !isRemaining &&
-                  area >= 250 &&
-                  area < 650;
-
-                const color = isRemaining
-                  ? "var(--map-free)"
-                  : getNodeColor(node);
-
-                return (
-                  <button
-                    key={node.id}
-                    type="button"
-                    disabled={isRemaining}
-                    aria-disabled={isRemaining || Boolean(node.locked)}
-                    aria-label={`${node.name}: ${formatNumber(node.value)} ${node.unit}, ${formatPercent(node.value / totalValue * 100)}${isRemaining ? "" : t(". Відкрити частину")}`}
-                    title={`${node.name} · ${formatNumber(node.value)} ${node.unit}`}
-                    onClick={() => {
-                      if (!isRemaining && !node.locked) {
-                        onOpen(node);
-                      }
-                    }}
-                    className={`map-tile group absolute overflow-hidden border border-neutral-950/80 text-left transition-all duration-300 ${
-                      isRemaining
-                        ? "cursor-default"
-                        : "cursor-pointer hover:z-20 hover:brightness-110"
-                    }`}
-                    style={{
-                      left: `${x}%`,
-                      top: `${y}%`,
-                      width: `${width}%`,
-                      height: `${height}%`,
-                      backgroundColor: color,
-                    }}
-                  >
-                    {isRemaining && area >= 500 && (
-                      <div className="flex h-full flex-col justify-between p-4 text-neutral-300 md:p-6">
-                        <span className="text-sm">
-                          {formatPercent(percent)}
-                        </span>
-
-                        <div>
-                          <p className="font-medium">
-                            {t("Вільно")}{" "}</p>
-
-                          <p className="mt-1 text-xs">
-                            {formatNumber(node.value)}{" "}
-                            {node.unit}
-                          </p>
-                        </div>
-                      </div>
-                    )}
-
-                    {showFullInfo && (
-                      <div className="flex h-full flex-col justify-between p-4 md:p-6">
-                        <div className="flex items-start justify-between gap-3">
-                          <span className="text-sm">
-                            {formatPercent(percent)}
-                          </span>
-
-                          <span aria-hidden="true" className="text-white/50 transition group-hover:translate-x-1 group-hover:-translate-y-1 group-hover:text-white">
-                            ↗
-                          </span>
-                        </div>
-
-                        <div>
-                          <span className="block break-words text-base font-medium tracking-tight md:text-xl">
-                            {node.name}
-                          </span>
-
-                          <p className="mt-1 text-sm">
-                            {formatNumber(node.value)}{" "}
-                            {node.unit}
-                          </p>
-                        </div>
-                      </div>
-                    )}
-
-                    {showCompactInfo && (
-                      <div className="flex h-full flex-col justify-between p-3">
-                        <span className="text-xs">
-                          {formatPercent(percent)}
-                        </span>
-
-                        <p className="truncate text-sm font-medium">
-                          {node.name}
-                        </p>
-                      </div>
-                    )}
-                  </button>
-                );
+              (item) => {
+                const { node, x, y, width, height, isRemaining } = item;
+                if (!isRemaining && (!node || !isMeasuredNode(node))) return null;
+                const value = item.isRemaining ? item.remainingValue : isMeasuredNode(item.node) ? item.node.value : 0;
+                const percent = (value / totalValue) * 100;
+                const share = percent > 0 && percent < 0.1 ? `${new Intl.NumberFormat(language === "uk" ? "uk-UA" : "en-US", { maximumSignificantDigits: 3 }).format(percent)}%` : formatPercent(percent);
+                const childVisual = node ? resolveNodeVisual(node, visual) : undefined;
+                const label = `${isRemaining ? t("Залишилось") : node!.name}, ${formatNumber(value)} ${unit}, ${share}`;
+                return <button
+                  key={isRemaining ? "remaining-tile" : `node-${node!.id}`}
+                  type="button"
+                  disabled={isRemaining}
+                  aria-disabled={isRemaining || Boolean(node?.locked)}
+                  aria-label={label}
+                  title={label}
+                  onClick={() => { if (node && !node.locked) onOpen(node); }}
+                  className={`map-tile map-icon-tile absolute overflow-hidden ${isRemaining ? "cursor-default" : "cursor-pointer hover:z-20 hover:brightness-110"}`}
+                  style={{ left: `${x}%`, top: `${y}%`, width: `${width}%`, height: `${height}%`, backgroundColor: childVisual?.color ?? "var(--map-free)" }}
+                >{childVisual && <span className="map-icon-wrap" aria-hidden="true"><Icon name={childVisual.icon} /></span>}</button>;
               }
             )}
           </section>

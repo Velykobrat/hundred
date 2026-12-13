@@ -1,4 +1,4 @@
-import { getNodeIcon } from "../lib/node-icon";
+import { resolveNodeVisual } from "../lib/node-visual";
 import { isMeasuredNode } from "../lib/node-mode";
 import { countLevels } from "../lib/tree";
 import NodeMetadata from "./NodeMetadata";
@@ -8,7 +8,6 @@ import type { Collection } from "../lib/collection";
 import type { Document } from "../lib/document";
 import { MAX_DOCUMENTS } from "../lib/collection";
 import { remaining } from "../lib/document";
-import { getNodeColor } from "../lib/format";
 import Icon from "./Icon";
 import { useEffect, useRef, useState, type PointerEvent } from "react";
 import LibraryIntro from "./LibraryIntro";
@@ -86,10 +85,10 @@ function WholeCard({ document, active, dragging, target, onOpen, onActions, onSt
     <button ref={button} type="button" className="resource-card-open" aria-label={t("Відкрити ціле «{p0}»", {p0: root.name})}
     onPointerDown={start} onPointerMove={move} onPointerUp={event => end(event)} onPointerCancel={event => end(event, true)} onContextMenu={event => event.preventDefault()}
     onClick={event => { if (suppressClick.current && event.detail !== 0) { suppressClick.current = false; return; } if (!active) onOpen(root.id); }}>
-    <span className="resource-card-top"><span className="resource-card-icon" style={{ color: getNodeColor(root) }}><Icon name={getNodeIcon(root)} width="25" height="25" /></span><Icon name="chevron" /></span>
+    <span className="resource-card-top"><span className="resource-card-icon" style={{ color: resolveNodeVisual(root).color }}><Icon name={resolveNodeVisual(root).icon} width="25" height="25" /></span><Icon name="chevron" /></span>
     <span className="resource-card-name">{root.name}</span>
     <span className="resource-card-value"><NodeMetadata node={root} /></span>
-    {measured && <span className="usage-track" aria-hidden="true"><span style={{ width: `${usedPercent}%`, backgroundColor: getNodeColor(root) }} /></span>}
+    {measured && <span className="usage-track" aria-hidden="true"><span style={{ width: `${usedPercent}%`, backgroundColor: resolveNodeVisual(root).color }} /></span>}
     <span className="resource-card-compact-meta">{measured ? <>{formatPercent(usedPercent)} {t("розподілено")}</> : <>{root.children.length} {t("частин ·")} {levels} {levelLabel(levels, language)}</>}</span>
     {(measured || document.pathIds.length > 1) && <span className="resource-card-footer">{measured && <span className="resource-card-stats"><span>{root.children.length} {t("частин ·")} {formatPercent(usedPercent)} {t("розподілено")}</span><span>{levels} {levelLabel(levels, language)}</span></span>}{document.pathIds.length > 1 && <span className="resource-card-continue">{t("Продовжити")}</span>}</span>}
     </button>

@@ -2,7 +2,7 @@
 
 import { useEffect, useLayoutEffect, useReducer, useCallback, useRef } from "react";
 import { STORAGE_KEY, type Document } from "./document";
-import { appendImported, cloneDocument, emptyCollection, putDocument, type Collection } from "./collection";
+import { appendImported, cloneDocument, collectCollectionIds, emptyCollection, putDocument, type Collection } from "./collection";
 import { decodeStoredCollection, initializeCollection, InvalidStoredCollection, writeCollection } from "./collection-storage";
 import { documentReducer as reducer, initialState as initial, type Action, type State } from "./history";
 import { createId } from "./id";
@@ -90,7 +90,7 @@ export function useDocument() {
   const duplicate = (copyName?: string) => {
     try {
       const current = stateRef.current;
-      const document = cloneDocument(current.document, createId, copyName ?? `Копія — ${current.document.root?.name ?? ""}`);
+      const document = cloneDocument(current.document, createId, copyName ?? `Копія — ${current.document.root?.name ?? ""}`, collectCollectionIds(current.collection));
       return send({ type: "replace", collection: putDocument(current.collection, document), notice: "Копію створено. Її можна змінювати незалежно від оригіналу." });
     } catch (error) { return error instanceof Error ? error.message : "Не вдалося створити копію."; }
   };
@@ -102,7 +102,7 @@ export function useDocument() {
   const createFromTemplate = (document: Document, notice: string) => {
     try {
       const current = stateRef.current;
-      return send({ type: "replace", collection: putDocument(current.collection, cloneDocument(document, createId)), notice });
+      return send({ type: "replace", collection: putDocument(current.collection, cloneDocument(document, createId, undefined, collectCollectionIds(current.collection))), notice });
     } catch (error) { return error instanceof Error ? error.message : "Не вдалося використати шаблон."; }
   };
 

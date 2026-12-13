@@ -6,6 +6,8 @@ Import limits collection JSON to 4,000,000 UTF-16 code units and each decoded Wh
 
 Before download, export runs the same size and structure validation as import. If a collection exceeds a limit or stored data is invalid, Hundred reports the reason rather than producing an unimportable backup. Keep the affected tab and data intact and reduce the collection size where possible; browser storage quotas vary. Import adds copies and therefore also requires enough free Whole slots. Verify recovery in an isolated profile without deleting personal data.
 
+Import and duplication generate fresh full IDs while preserving a visual token in each ID. Automatic icons and colors are derived, not stored as additional metadata; explicit icon and color choices remain in v3 data. Cloning validates the resulting size before storage. Legacy non-UUID IDs can become longer UUIDs, so a copy close to the existing limit can still be rejected safely.
+
 ## Deferred engineering work
 
 - **DEFERRED / LOW:** First-launch initialization is not atomic across simultaneous browser tabs. Two tabs opened at the exact same first-launch moment could theoretically race while checking and writing localStorage. The existing conflict check reduces but does not eliminate this race.

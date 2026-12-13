@@ -19,4 +19,7 @@ test("a multilingual backup above 4 MB imports through the file picker", async (
   await expect(dialog).toHaveCount(0);
   const restored = await page.evaluate(() => JSON.parse(localStorage.getItem("hundred.document.v1")!).documents.map((document: { root: { name: string; children: { name: string }[] } }) => ({ name: document.root.name, children: document.root.children.map(child => child.name) })));
   expect(restored).toEqual(documents.map(({ root }) => ({ name: root.name, children: root.children.map(child => child.name) })));
+  await page.reload();
+  await page.getByRole("button", { name: "Головна", exact: true }).click();
+  await expect(page.locator(".resource-library-grid .resource-card")).toHaveCount(18);
 });

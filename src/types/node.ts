@@ -13,11 +13,10 @@ export type MeasuredNode = BaseNode & { mode: "measured"; value: number; unit: s
 export type StructuralNode = BaseNode & { mode: "structural"; weight: number };
 export type Node = MeasuredNode | StructuralNode;
 
-export type LayoutItem = {
-  node: Node;
+type LayoutGeometry = {
   x: number;
   y: number;
   width: number;
   height: number;
-  isRemaining?: boolean;
 };
+export type LayoutItem = LayoutGeometry & ({ node: Node; isRemaining?: false } | { node?: undefined; isRemaining: true; remainingValue: number });

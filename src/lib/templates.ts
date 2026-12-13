@@ -2,11 +2,22 @@ import { cloneDocument } from "./collection";
 import { decodeDocument, type Document } from "./document";
 import type { Language } from "./i18n";
 import type { Node } from "../types/node";
+import type { IconName } from "../components/Icon";
 
 export type TemplateCategory = "personal" | "work" | "finance" | "learning";
 type Spec = { uk: string; en: string; children?: Spec[]; value?: number; unit?: "money" | "hours" };
 type Definition = { id: string; category: TemplateCategory; description: [string, string]; root: Spec };
-export type Template = { id: string; category: TemplateCategory; description: string; document: Document };
+export type Template = { id: string; category: TemplateCategory; description: string; icon: IconName; accent: string; document: Document };
+const templateIdentity: Record<string, { icon: IconName; accent: string }> = {
+  life: { icon: "heart", accent: "rose" },
+  "monthly-budget": { icon: "wallet", accent: "blue" },
+  project: { icon: "project", accent: "violet" },
+  company: { icon: "people", accent: "amber" },
+  "study-plan": { icon: "book", accent: "green" },
+  week: { icon: "calendar", accent: "mint" },
+  trip: { icon: "pin", accent: "sky" },
+  goals: { icon: "target", accent: "pink" },
+};
 const s = (uk: string, en: string, ...children: Spec[]): Spec => ({ uk, en, children });
 const m = (uk: string, en: string, value: number, unit: "money" | "hours", ...children: Spec[]): Spec => ({ uk, en, value, unit, children });
 const definitions: Definition[] = [
@@ -79,10 +90,10 @@ export function getTemplates(language: Language): Template[] {
     }
     const root = build(definition.root);
     const document = decodeDocument(JSON.stringify({ version: 3, root, pathIds: [root.id] }));
-    return { id: definition.id, category: definition.category, description: definition.description[language === "uk" ? 0 : 1], document };
+    return { id: definition.id, category: definition.category, description: definition.description[language === "uk" ? 0 : 1], ...templateIdentity[definition.id], document };
   });
 }
 
-export function cloneTemplate(template: Template, nextId: () => string): Document {
-  return cloneDocument(template.document, nextId);
+export function cloneTemplate(template: Template, nextId: () => string, reserved?: Set<string>): Document {
+  return cloneDocument(template.document, nextId, undefined, reserved);
 }

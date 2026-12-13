@@ -18,7 +18,7 @@ test("structural hierarchy and active path survive navigation and reload", async
   await page.getByRole("button", { name: "Відкрити «Development»" }).click();
   await addPart(page, "Frontend");
   await addPart(page, "Backend");
-  await expect(page.getByText(/Вільно:/)).toHaveCount(0);
+  await expect(page.getByText(/Залишилось:/)).toHaveCount(0);
   await expect(page.getByText(/\d+\s*%/)).toHaveCount(0);
   await page.reload();
   await expect(page.getByRole("heading", { name: "Development", level: 1 })).toBeVisible();

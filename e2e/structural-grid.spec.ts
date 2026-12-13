@@ -111,7 +111,9 @@ test("long press drags a structural part from bottom right to top left and saves
 test("measured wholes retain the treemap and parts list", async ({ page }) => {
   await createWhole(page, "Budget", "100");
   await addPart(page, "Food", "40");
-  await expect(page.locator(".map-tile").filter({ hasText: "Food" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Розподіл", exact: true })).toHaveAttribute("aria-pressed", "true");
+  await page.getByRole("button", { name: "Карта", exact: true }).click();
+  await expect(page.locator('.map-tile[aria-label^="Food,"]')).toBeVisible();
   await expect(page.locator(".parts-panel")).toBeVisible();
   await expect(page.locator(".structural-grid")).toHaveCount(0);
 });

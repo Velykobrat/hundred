@@ -3,6 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 
 async function openLibrary(page: import("@playwright/test").Page) {
   await page.goto("/");
+  await expect(page.locator(".resource-library")).toBeVisible();
   if (await page.locator(".home-header-create").isVisible()) await page.locator(".home-header-create").click();
   else await page.getByRole("button", { name: "Створити перше ціле" }).click();
   const choice = page.getByRole("dialog", { name: "Нове ціле" });
@@ -23,15 +24,32 @@ async function tabTo(page: import("@playwright/test").Page, target: import("@pla
   throw new Error("Target was not reachable by keyboard");
 }
 
+test("all template icons match in library and preview in both themes", async ({ page }) => {
+  await openLibrary(page);
+  const mapping = [["life", "heart"], ["monthly-budget", "wallet"], ["project", "project"], ["company", "people"], ["study-plan", "book"], ["week", "calendar"], ["trip", "pin"], ["goals", "target"]];
+  for (const theme of ["dark", "light"]) {
+    await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
+    for (const [id, icon] of mapping) {
+      const card = page.locator(`[data-template-id="${id}"]`);
+      await expect(card.locator(`[data-template-icon="${icon}"][aria-hidden="true"]`)).toBeVisible();
+      await card.click();
+      await expect(page.locator(`.template-preview [data-template-icon="${icon}"][aria-hidden="true"]`)).toBeVisible();
+      await page.getByRole("button", { name: "← Шаблони" }).click();
+    }
+  }
+});
+
 test("library filters and preview do not create data; template copies are independent", async ({ page }) => {
   await openLibrary(page);
   await expect(page.locator(".template-card")).toHaveCount(8);
+  await expect(page.locator('.template-card [data-template-icon][aria-hidden="true"]')).toHaveCount(8);
   await audit(page);
   await page.getByRole("button", { name: "Фінанси", exact: true }).click();
   await expect(page.getByRole("button", { name: "Фінанси", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".template-card")).toHaveCount(1);
   await audit(page);
   await page.locator('[data-template-id="monthly-budget"]').click();
+  await expect(page.locator('.template-preview [data-template-icon="wallet"][aria-hidden="true"]')).toBeVisible();
   await expect(page.getByRole("heading", { name: "Місячний бюджет" })).toBeVisible();
   await expect(page.getByText(/25 000 грн · 25%/)).toBeVisible();
   await audit(page);

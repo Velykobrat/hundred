@@ -4,6 +4,7 @@ import { cloneTemplate, getTemplates } from "./templates";
 
 export function createStarterCollection(nextId: () => string = createId): Collection {
   const templates = getTemplates("uk");
-  const documents = ["life", "monthly-budget"].map(id => cloneTemplate(templates.find(template => template.id === id)!, nextId));
+  const reserved = new Set<string>();
+  const documents = ["life", "monthly-budget"].map(id => cloneTemplate(templates.find(template => template.id === id)!, nextId, reserved));
   return { documents, activeId: documents[0].root!.id };
 }

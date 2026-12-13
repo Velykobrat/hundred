@@ -6,6 +6,7 @@ import { MAX_DOCUMENTS } from "../lib/collection";
 import { sumValues } from "../lib/document";
 import { countDescendants as countParts } from "../lib/tree";
 import { isMeasuredNode } from "../lib/node-mode";
+import { findNodeVisual, resolveNodeVisual } from "../lib/node-visual";
 import { usePreferences } from "../lib/use-preferences";
 import Icon from "./Icon";
 import Modal from "./Modal";
@@ -55,12 +56,12 @@ export default function WorkspaceDialogs({ nodes, visibility, actions }: Props) 
         {adding && current && root && <Modal title={t("Додати частину")} onClose={() => onAdding(false)}>
           {isMeasuredNode(current) && <p className="mb-5 text-sm text-neutral-400">{t("Доступно")}{" "}{formatNumber(free)} {current.unit}</p>}
           {atLimit ? <p className="text-sm text-amber-300">{t("Досягнуто межі розміру цілого. Відредагуй наявні частини.")}</p> :
-            <NodeForm key={current.id} optionalQuantity={!isMeasuredNode(current)} unit={isMeasuredNode(current) ? current.unit : ""} available={isMeasuredNode(current) ? free : undefined} parentValue={isMeasuredNode(current) ? current.value : undefined} parentName={current.name} submitLabel={t("Додати частину")} onCancel={() => onAdding(false)} onSubmit={onAddPart} />}
+            <NodeForm key={current.id} optionalQuantity={!isMeasuredNode(current)} unit={isMeasuredNode(current) ? current.unit : ""} available={isMeasuredNode(current) ? free : undefined} parentValue={isMeasuredNode(current) ? current.value : undefined} parentName={current.name} parentVisual={findNodeVisual(root, current.id)} submitLabel={t("Додати частину")} onCancel={() => onAdding(false)} onSubmit={onAddPart} />}
         </Modal>}
 
         {editing && root && <Modal key={editing.id} title={editing.id === root.id ? t("Редагувати ціле") : t("Редагувати частину")} onClose={() => onEditingId(null)}>
           <p className="mb-5 text-sm leading-relaxed text-neutral-400">{isMeasuredNode(editing) ? t("Зміни назву або значення. Вкладені частини залишаться.") : t("Тип цілого після створення не змінюється.")}{availableForEdit !== undefined ? t(" Доступно до {p0} {p1}.", {p0: formatNumber(availableForEdit), p1: isMeasuredNode(editing) ? editing.unit : ""}) : ""}</p>
-          <NodeForm key={editing.id} wholeName={editing.id === root.id} initialName={editing.name} initialColor={editing.color} initialIcon={editing.icon} structuralEdit={!isMeasuredNode(editing)} initialValue={isMeasuredNode(editing) ? editing.value : undefined} unit={isMeasuredNode(editing) ? editing.unit : ""} minimum={sumValues(editing.children)} available={availableForEdit} parentValue={parent && isMeasuredNode(parent) ? parent.value : undefined} parentName={parent?.name} submitLabel={t("Зберегти зміни")} onCancel={() => onEditingId(null)} onSubmit={onEditNode} />
+          <NodeForm key={editing.id} wholeName={editing.id === root.id} initialName={editing.name} initialColor={editing.color} initialIcon={editing.icon} parentVisual={parent ? findNodeVisual(root, parent.id) : undefined} previewVisual={resolveNodeVisual(editing, parent ? findNodeVisual(root, parent.id) : undefined)} structuralEdit={!isMeasuredNode(editing)} initialValue={isMeasuredNode(editing) ? editing.value : undefined} unit={isMeasuredNode(editing) ? editing.unit : ""} minimum={sumValues(editing.children)} available={availableForEdit} parentValue={parent && isMeasuredNode(parent) ? parent.value : undefined} parentName={parent?.name} submitLabel={t("Зберегти зміни")} onCancel={() => onEditingId(null)} onSubmit={onEditNode} />
         </Modal>}
 
         {deletingWhole && root && <Modal title={t("Видалити ціле «{p0}»?", {p0: root.name})} onClose={() => onDeletingWhole(false)}>

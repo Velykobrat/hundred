@@ -2,6 +2,18 @@ import { expect, test } from "./fixtures";
 import { addPart, createWhole } from "./helpers";
 import { version } from "../package.json";
 
+test("measured map shows accessible icons and opens a part", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await createWhole(page, "Budget", "100");
+  await addPart(page, "Housing", "50");
+  await page.getByRole("button", { name: "Карта", exact: true }).click();
+  const tile = page.locator(".resource-map").getByRole("button", { name: /Housing, 50 грн, 50%/ });
+  await expect(tile).toHaveText("");
+  await expect(tile.locator("svg")).toBeVisible();
+  await tile.click();
+  await expect(page.getByRole("heading", { name: "Housing", level: 1 })).toBeVisible();
+});
+
 test("structural hierarchy, views, dialog, and persistence", async ({ page }) => {
   await createWhole(page, "Company");
   await addPart(page, "Development");

@@ -1,4 +1,4 @@
-import { decodeCollection, emptyCollection, encodeCollection, type Collection } from "./collection";
+import { decodeCollection, emptyCollection, encodeCollection, MAX_COLLECTION_LENGTH, type Collection } from "./collection";
 import { STORAGE_KEY } from "./document";
 import { createStarterCollection } from "./starter-collection";
 
@@ -38,6 +38,7 @@ export function writeCollection(
   if (raw !== expectedRaw) return { kind: "conflict", raw, stored: decodeStoredCollection(raw) };
   const revision = createRevision();
   const nextRaw = JSON.stringify({ ...JSON.parse(encodeCollection(collection)), revision });
+  if (nextRaw.length > MAX_COLLECTION_LENGTH) throw new Error("Копія завелика: до 4 мільйонів одиниць UTF-16 для всієї колекції.");
   storage.setItem(STORAGE_KEY, nextRaw);
   return { kind: "saved", raw: nextRaw, revision };
 }

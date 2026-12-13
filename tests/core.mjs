@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync, mkdirSync } from 'node:fs';
 import assert from 'node:assert/strict';
 const temp = new URL('./.cache/', import.meta.url);
 mkdirSync(temp, { recursive: true });
-for (const name of ['id', 'search', 'i18n', 'backup-reminder', 'node-icon', 'node-color', 'node-mode', 'tree', 'document', 'history', 'treemap', 'collection', 'templates', 'starter-collection', 'collection-storage', 'percentage']) {
+for (const name of ['id', 'search', 'i18n', 'backup-reminder', 'node-icon', 'node-color', 'node-visual', 'node-mode', 'tree', 'document', 'history', 'treemap', 'collection', 'templates', 'starter-collection', 'collection-storage', 'percentage']) {
   const source = readFileSync(new URL(`../src/lib/${name}.ts`, import.meta.url), 'utf8');
   const js = stripTypeScriptTypes(source).replace(/from "\.\/(id|node-icon|node-color|node-mode|tree|document|collection|templates|starter-collection|percentage)"/g, 'from "./$1.mjs"');
   writeFileSync(new URL(`${name}.mjs`, temp), js);
@@ -15,25 +15,143 @@ const { decodeCollection, encodeCollection, prepareBackup, validateBackupFileSiz
 const { moveWhole } = await import(new URL('collection.mjs', temp));
 const { decodeStoredCollection, writeCollection, initializeCollection, InvalidStoredCollection } = await import(new URL('collection-storage.mjs', temp));
 const { parsePercent, percentToValue, valueToPercent } = await import(new URL('percentage.mjs', temp));
-const { createId } = await import(new URL('id.mjs', temp));
+const { createId, createCloneId, getVisualToken } = await import(new URL('id.mjs', temp));
+const testUuid = n => `00000000-0000-4000-8000-${n.toString(16).padStart(12, '0')}`;
 const { updateNodeById, movePartTo } = await import(new URL('tree.mjs', temp));
 const { getTemplates, cloneTemplate } = await import(new URL('templates.mjs', temp));
 const { createStarterCollection } = await import(new URL('starter-collection.mjs', temp));
+const { resolveNodeVisual, resolveVisualPath } = await import(new URL('node-visual.mjs', temp));
 const node = (id, value, children = []) => ({ mode: 'measured', id, name: id, value, unit: 'грн', children });
 const root = node('root', 100, [node('a', 60, [node('nested', 25)]), node('b', 30)]);
 let tested = 0;
 function check(name, callback) { callback(); tested++; console.log(`PASS ${name}`); }
+check('Auto visuals are stable, inherited and never override explicit choices', () => {
+  const parent = resolveNodeVisual({ id: 'parent', icon: 'heart', color: '#7557a5' });
+  const child = { id: 'child' };
+  const auto = resolveNodeVisual(child, parent);
+  assert.deepEqual(resolveNodeVisual(child, parent), auto);
+  assert.equal(auto.family, parent.family);
+  assert.equal(auto.iconSource, 'auto');
+  assert.equal(auto.colorSource, 'auto');
+  assert.equal(resolveNodeVisual({ ...child, icon: 'book' }, parent).icon, 'book');
+  assert.equal(resolveNodeVisual({ ...child, color: '#277b72' }, parent).color, '#277b72');
+  assert.ok(new Set(Array.from({ length: 20 }, (_, index) => resolveNodeVisual({ id: `child-${index}` }, parent).color)).size > 1);
+  assert.ok(new Set(Array.from({ length: 20 }, (_, index) => resolveNodeVisual({ id: `child-${index}` }, parent).icon)).size > 1);
+  assert.deepEqual(resolveVisualPath([node('parent', 100), node('child', 50)]), resolveVisualPath([node('parent', 100), node('child', 50)]));
+  assert.deepEqual(child, { id: 'child' });
+});
+check('UUID tokens and legacy fallback remain stable across clones', () => {
+  const original = 'a17c42e9-1234-4abc-8def-123456789abc';
+  assert.equal(getVisualToken(original), 0xa17c42e9);
+  assert.equal(getVisualToken(original.toUpperCase()), getVisualToken(original));
+  assert.equal(getVisualToken('legacy-root'), getVisualToken('legacy-root'));
+  assert.equal(getVisualToken('legacy-root'), 0x8972e711);
+  assert.notEqual(getVisualToken('legacy-root'), getVisualToken('legacy-child'));
+  assert.throws(() => createCloneId(original, () => 'not-a-uuid'));
+  const first = createCloneId(original, () => testUuid(1));
+  const second = createCloneId(original, () => testUuid(2));
+  assert.match(first, /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/);
+  assert.notEqual(first, original);
+  assert.notEqual(first, second);
+  assert.equal(getVisualToken(first), getVisualToken(original));
+  assert.equal(getVisualToken(second), getVisualToken(original));
+  assert.deepEqual(resolveNodeVisual({ id: first }), resolveNodeVisual({ id: second }));
+  assert.deepEqual(resolveNodeVisual({ id: first }), resolveNodeVisual({ id: original }));
+  const collisionSource = 'a17c42e9-0000-4000-8000-000000000001';
+  let calls = 0;
+  const collisionCopy = cloneDocument({ root: node(collisionSource, 1), pathIds: [collisionSource] }, () => testUuid(++calls));
+  assert.equal(calls, 2);
+  assert.notEqual(collisionCopy.root.id, collisionSource);
+  assert.throws(() => cloneDocument({ root: node(collisionSource, 1), pathIds: [collisionSource] }, () => testUuid(1)), /унікальний/);
+  const occupiedId = createCloneId('legacy-root', () => testUuid(1));
+  const existing = putDocument(emptyCollection, { root: node(occupiedId, 1), pathIds: [occupiedId] });
+  const incoming = putDocument(emptyCollection, { root: node('legacy-root', 1), pathIds: ['legacy-root'] });
+  let attempts = 0;
+  const imported = appendImported(existing, incoming, () => testUuid(++attempts));
+  assert.equal(attempts, 2);
+  assert.notEqual(imported.documents[1].root.id, occupiedId);
+});
+check('Clone, import and repeated copies preserve visuals without extra metadata', () => {
+  const legacy = node('legacy-root', 100, [node('legacy-child', 40), { ...node('styled', 20), icon: 'heart', color: '#7557a5' }]);
+  const source = { root: legacy, pathIds: [legacy.id] };
+  const decoded = decodeDocument(encodeDocument(source));
+  const obsolete = decodeDocument(JSON.stringify({ version: 3, root: { ...legacy, visualSeed: 'old-value' }, pathIds: [legacy.id] }));
+  assert.doesNotMatch(encodeDocument(obsolete), /visualSeed/);
+  let counter = 0;
+  const clone = cloneDocument(decoded, () => testUuid(++counter));
+  assert.notEqual(clone.root.id, legacy.id);
+  assert.notEqual(clone.root.children[0].id, legacy.children[0].id);
+  assert.equal(getVisualToken(clone.root.id), getVisualToken(legacy.id));
+  assert.equal(getVisualToken(clone.root.children[0].id), getVisualToken(legacy.children[0].id));
+  assert.deepEqual(resolveVisualPath([clone.root, clone.root.children[0]]), resolveVisualPath([legacy, legacy.children[0]]));
+  assert.equal(clone.root.children[1].icon, 'heart');
+  assert.equal(clone.root.children[1].color, '#7557a5');
+  const reordered = { ...clone.root, children: [...clone.root.children].reverse() };
+  assert.deepEqual(resolveVisualPath([reordered, reordered.children[1]]), resolveVisualPath([legacy, legacy.children[0]]));
+  const renamed = editPart(clone.root, clone.root.children[0].id, 'Renamed', 40);
+  assert.deepEqual(resolveVisualPath([renamed, renamed.children[0]]), resolveVisualPath([legacy, legacy.children[0]]));
+  const backup = encodeCollection(putDocument(emptyCollection, source));
+  const imported = appendImported(emptyCollection, decodeCollection(backup), () => testUuid(++counter));
+  const restored = imported.documents[0].root;
+  assert.notEqual(restored.id, legacy.id);
+  assert.notEqual(restored.children[0].id, legacy.children[0].id);
+  assert.deepEqual(resolveVisualPath([restored, restored.children[0]]), resolveVisualPath([legacy, legacy.children[0]]));
+  const again = cloneDocument(imported.documents[0], () => testUuid(++counter)).root;
+  assert.deepEqual(resolveVisualPath([again, again.children[0]]), resolveVisualPath([legacy, legacy.children[0]]));
+  const encoded = encodeCollection(imported);
+  assert.doesNotMatch(encoded, /visualSeed|visualToken|effectiveIcon|effectiveColor|resolvedIcon|resolvedColor|styleSource/);
+  assert.deepEqual(decodeCollection(encoded), imported);
+  const ukTemplate = getTemplates('uk').find(item => item.id === 'life').document.root;
+  const enTemplate = getTemplates('en').find(item => item.id === 'life').document.root;
+  assert.deepEqual(resolveVisualPath([ukTemplate, ukTemplate.children[0]]), resolveVisualPath([enTemplate, enTemplate.children[0]]));
+  const copiedTemplate = cloneDocument({ root: ukTemplate, pathIds: [ukTemplate.id] }, () => testUuid(++counter)).root;
+  assert.deepEqual(resolveVisualPath([copiedTemplate, copiedTemplate.children[0]]), resolveVisualPath([ukTemplate, ukTemplate.children[0]]));
+});
+check('Near-limit legacy backup clones within existing size limits and remains readable', () => {
+  const documents = Array.from({ length: 4 }, (_, d) => {
+    const root = { id: 'root-' + d, name: 'Root', mode: 'structural', weight: 1, children: Array.from({ length: 4500 }, (_, i) => ({ id: (d + '-' + i).padEnd(36, 'x'), name: 'n'.repeat(120), mode: 'structural', weight: 1, children: [] })) };
+    return { root, pathIds: [root.id] };
+  });
+  const raw = JSON.stringify({ version: 3, documents, activeId: documents[0].root.id });
+  assert.ok(raw.length > 3_900_000 && raw.length < MAX_COLLECTION_LENGTH);
+  const legacy = decodeCollection(raw);
+  let counter = 0;
+  const imported = appendImported(emptyCollection, legacy, () => testUuid(++counter));
+  const encoded = encodeCollection(imported);
+  assert.ok(encoded.length <= raw.length + 400);
+  assert.ok(encoded.length < MAX_COLLECTION_LENGTH);
+  assert.doesNotMatch(encoded, /visualSeed|visualToken|effectiveIcon|effectiveColor/);
+  assert.deepEqual(decodeCollection(encoded), imported);
+  let saved = null;
+  const storage = { getItem: () => null, setItem: (_key, value) => { saved = value; } };
+  writeCollection(storage, null, imported, () => 'revision');
+  assert.deepEqual(decodeStoredCollection(saved).collection, imported);
+  let written = false;
+  const tooLarge = { documents: [{ root: { id: 'large', name: 'x'.repeat(MAX_COLLECTION_LENGTH) }, pathIds: ['large'] }], activeId: 'large' };
+  assert.throws(() => writeCollection({ getItem: () => null, setItem: () => { written = true; } }, null, tooLarge, () => 'revision'), /4 мільйонів/);
+  assert.equal(written, false);
+});
+check('Treemap lays out remaining capacity without a synthetic Node', () => {
+  const layout = createTreemap([
+    { node: node('allocated', 75), x: 0, y: 0, width: 0, height: 0 },
+    { isRemaining: true, remainingValue: 25, x: 0, y: 0, width: 0, height: 0 },
+  ]);
+  assert.equal(layout.length, 2);
+  assert.equal(layout[1].node, undefined);
+  assert.equal(layout[1].width * layout[1].height, 2500);
+});
 check('Eight localized templates validate and create independent, fresh-ID copies', () => {
   const allIds = node => [node.id, ...node.children.flatMap(allIds)];
   for (const language of ['uk', 'en']) {
     const templates = getTemplates(language);
     assert.equal(templates.length, 8);
     assert.equal(new Set(templates.map(item => item.id)).size, 8);
+    assert.deepEqual(templates.map(item => item.icon), ['heart', 'wallet', 'project', 'people', 'book', 'calendar', 'pin', 'target']);
     for (const template of templates) {
       assert.deepEqual(decodeDocument(encodeDocument(template.document)), template.document);
       let n = 0;
-      const first = cloneTemplate(template, () => `fresh-${n++}`);
-      const second = cloneTemplate(template, () => `fresh-${n++}`);
+      const first = cloneTemplate(template, () => testUuid(n++));
+      const second = cloneTemplate(template, () => testUuid(n++));
       assert.deepEqual(first.pathIds, [first.root.id]);
       assert.deepEqual(second.pathIds, [second.root.id]);
       const source = new Set(allIds(template.document.root));
@@ -52,7 +170,7 @@ check('Eight localized templates validate and create independent, fresh-ID copie
   assert.equal(uk.find(item => item.id === 'week').document.root.unit, 'год');
   assert.equal(en.find(item => item.id === 'week').document.root.children.reduce((sum, node) => sum + node.value, 0), 143);
   let n = 0;
-  const starters = createStarterCollection(() => `starter-copy-${n++}`);
+  const starters = createStarterCollection(() => testUuid(n++));
   assert.deepEqual(starters.documents.map(item => item.root.name), ['Моє життя', 'Місячний бюджет']);
   const all = starters.documents.flatMap(item => allIds(item.root));
   assert.equal(new Set(all).size, all.length);
@@ -159,7 +277,7 @@ check('Whole reorder preserves content, active selection, backups, imports and h
   assert.equal(moveWhole(original, 'missing', 0), original);
   assert.equal(moveWhole(original, 'A', 9), original);
   let id = 0;
-  const imported = appendImported(emptyCollection, reordered, () => `import-${++id}`);
+  const imported = appendImported(emptyCollection, reordered, () => testUuid(++id));
   assert.deepEqual(imported.documents.map(item => item.root.name), ['C', 'A', 'B']);
   let state = documentReducer(initialState, { type: 'load', collection: original });
   state = documentReducer(state, { type: 'reorder-whole', id: 'C', target: 0, notice: '' });
@@ -177,9 +295,9 @@ check('Lock state remains compatible with legacy data, backups, imports and copi
   const decoded = decodeCollection(encodeCollection(collection));
   assert.equal(decoded.documents[0].root.children[0].locked, true);
   let id = 0;
-  const copy = cloneDocument(decoded.documents[0], () => `copy-${++id}`);
+  const copy = cloneDocument(decoded.documents[0], () => testUuid(++id));
   assert.equal(copy.root.children[0].locked, true);
-  const imported = appendImported(emptyCollection, decoded, () => `import-${++id}`);
+  const imported = appendImported(emptyCollection, decoded, () => testUuid(++id));
   assert.equal(imported.documents[0].root.children[0].locked, true);
   const unlocked = updateNodeById(locked, 'a', n => ({ ...n, locked: false }));
   assert.equal(decodeDocument(encodeDocument({ root: unlocked, pathIds: ['root'] })).root.children[0].locked, false);
@@ -359,10 +477,10 @@ check('Multiple distributions retain independent values and navigation', () => {
 });
 check('Duplication regenerates every ID and does not mutate the original', () => {
   let index = 0;
-  const copy = cloneDocument({ root, pathIds: ['root', 'a'] }, () => `copy-${++index}`, 'Копія');
+  const copy = cloneDocument({ root, pathIds: ['root', 'a'] }, () => testUuid(++index), 'Копія');
   assert.equal(copy.root.name, 'Копія');
-  assert.equal(copy.root.children[0].children[0].id, 'copy-3');
-  assert.deepEqual(copy.pathIds, ['copy-1']);
+  assert.equal(getVisualToken(copy.root.children[0].children[0].id), getVisualToken('nested'));
+  assert.deepEqual(copy.pathIds, [copy.root.id]);
   assert.equal(root.id, 'root');
   assert.equal(root.name, 'root');
   assert.equal(copy.root.children[0].value, 60);
@@ -370,7 +488,7 @@ check('Duplication regenerates every ID and does not mutate the original', () =>
 check('Import appends without replacing and can be undone or redone atomically', () => {
   const original = putDocument(emptyCollection, { root, pathIds: ['root'] });
   let index = 0;
-  const imported = appendImported(original, original, () => `import-${++index}`);
+  const imported = appendImported(original, original, () => testUuid(++index));
   assert.equal(imported.documents.length, 2);
   assert.deepEqual(imported.documents[0], original.documents[0]);
   assert.notEqual(imported.documents[1].root.id, root.id);
@@ -463,7 +581,7 @@ check('v3 mixed document and collection roundtrip preserve arbitrary units and n
 });
 check('Mixed import/export and duplication regenerate every ID without altering modes', () => {
   let index = 0;
-  const imported = appendImported(mixedCollection, decodeCollection(encodeCollection(mixedCollection)), () => 'mixed-' + ++index);
+  const imported = appendImported(mixedCollection, decodeCollection(encodeCollection(mixedCollection)), () => testUuid(++index));
   assert.deepEqual(imported.documents[0], mixedDocument);
   const copy = imported.documents[1].root;
   const ids = node => [node.id, ...node.children.flatMap(ids)];
@@ -525,7 +643,7 @@ check('Explicit color persists for measured and structural nodes through v3 back
   assert.deepEqual(decodeCollection(encodeCollection(collection)), collection);
   assert.equal(JSON.parse(encodeCollection(collection)).version, 3);
   let i = 0;
-  const copy = cloneDocument(collection.documents[0], () => 'color-copy-' + ++i);
+  const copy = cloneDocument(collection.documents[0], () => testUuid(++i));
   assert.equal(copy.root.color, colored.color);
   assert.equal(copy.root.children[0].color, child.color);
   assert.equal(getNodeColor(copy.root), getNodeColor(colored));
@@ -564,7 +682,7 @@ check('Icons and colors survive mixed-tree export/import and duplication', () =>
   const collection = putDocument(emptyCollection, { root: tree, pathIds: [tree.id, budget.id] });
   assert.deepEqual(decodeCollection(encodeCollection(collection)), collection);
   let i = 0;
-  const copy = cloneDocument(collection.documents[0], () => 'icon-copy-' + ++i);
+  const copy = cloneDocument(collection.documents[0], () => testUuid(++i));
   assert.equal(copy.root.icon, 'people');
   assert.equal(copy.root.children[0].icon, 'money');
   assert.equal(copy.root.color, '#277b72');

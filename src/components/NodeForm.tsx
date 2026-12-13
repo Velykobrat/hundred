@@ -5,6 +5,7 @@ import ColorSelector from "./ColorSelector";
 import IconSelector from "./IconSelector";
 import type { NodeIcon } from "../lib/node-icon";
 import type { NodeColor } from "../lib/node-color";
+import type { NodeVisual } from "../lib/node-visual";
 import { usePreferences } from "../lib/use-preferences";
 import { isTouchDevice } from "../lib/touch-device";
 
@@ -18,10 +19,11 @@ type Props = {
   parentValue?: number; parentName?: string;
   initialColor?: NodeColor;
   initialIcon?: NodeIcon;
+  parentVisual?: NodeVisual; previewVisual?: NodeVisual;
   onSubmit: (name: string, value: number | undefined, unit: string, color?: NodeColor, icon?: NodeIcon) => string | void;
   onCancel?: () => void;
 };
-export default function NodeForm({ initialName = "", initialValue, initialColor, initialIcon, unit = "", createWhole = false, wholeName = false, optionalQuantity = false, structuralEdit = false, available, minimum = 0, submitLabel, onSubmit, onCancel, parentValue, parentName }: Props) {
+export default function NodeForm({ initialName = "", initialValue, initialColor, initialIcon, parentVisual, previewVisual, unit = "", createWhole = false, wholeName = false, optionalQuantity = false, structuralEdit = false, available, minimum = 0, submitLabel, onSubmit, onCancel, parentValue, parentName }: Props) {
   const { t, formatNumber, formatPercent, translateMessage, language } = usePreferences();
   const id = useId();
   const nameInput = useRef<HTMLInputElement>(null);
@@ -72,7 +74,7 @@ export default function NodeForm({ initialName = "", initialValue, initialColor,
     if (initialValue === undefined) { setName(""); setValue(""); }
   }
   const fieldClass = "w-full rounded-2xl border border-white/15 bg-neutral-950 px-4 py-3 text-white outline-none focus:border-indigo-400 focus:ring-2 focus:ring-indigo-400/30";
-  const appearance = <><ColorSelector value={color} onChange={setColor} /><IconSelector value={icon} color={color} onChange={setIcon} /></>;
+  const appearance = <><IconSelector value={icon} color={color ?? previewVisual?.color} autoIcon={previewVisual?.icon} suggestedIcon={parentVisual?.icon} onChange={setIcon} /><ColorSelector value={color} autoColor={previewVisual?.color} onChange={setColor} /></>;
   return (
     <form noValidate onSubmit={submit} className="space-y-4">
       <div>
@@ -97,7 +99,7 @@ export default function NodeForm({ initialName = "", initialValue, initialColor,
         {optional && !structural && <div>{createWhole && <p id={`${id}-unit-hint`} className="mb-2 text-xs leading-relaxed text-neutral-400">{t("Для кількості обери одиницю виміру.")}</p>}<UnitSelector value={unitValue} onChange={setUnitValue} fieldId={id + "-unit"} className={fieldClass} hintId={createWhole ? `${id}-unit-hint` : undefined} error={translateMessage(errors.unit)} /></div>}
       </div>}
       {(structuralEdit || initialValue !== undefined) && <p className="text-xs text-neutral-400">{t("Тип цілого після створення не змінюється.")}</p>}
-      {createWhole ? <details className="whole-appearance"><summary>{t("Оформлення")}</summary><div className="whole-appearance-options">{appearance}</div></details> : appearance}
+      <details className="whole-appearance"><summary>{t("Оформлення")}</summary><div className="whole-appearance-options">{appearance}</div></details>
 
       {available === 0 && <p className="text-sm text-neutral-300">{t("Усе розподілено. Зменш або видали одну з частин, щоб звільнити місце.")}</p>}
       <div className="flex gap-3 pt-2">

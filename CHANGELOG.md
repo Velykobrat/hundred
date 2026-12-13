@@ -4,7 +4,24 @@ Meaningful changes to Hundred are recorded here. Earlier release history has not
 
 ## [Unreleased]
 
-## [1.2.0] - Unreleased
+## [1.3.0] - Unreleased
+
+### Added
+
+- Distribution view for measured Parts, with values, percentages, proportional bars, and an allocation summary.
+- Automatic icon and color identity for Wholes and Parts, with independent manual overrides and inherited child color families.
+- A consistent icon system for the template library and previews.
+
+### Changed
+
+- Made Distribution the default measured view and retained the proportional Map as an icon-only navigation view.
+- Preserved automatic visual identity across duplicate and backup import while generating fresh node IDs.
+
+### Compatibility
+
+- Existing nodes using Auto may receive a different automatic icon or color once after updating. Manual icon and color choices remain unchanged.
+
+## [1.2.0]
 
 ### Added
 

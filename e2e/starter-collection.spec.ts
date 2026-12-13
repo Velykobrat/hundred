@@ -14,7 +14,7 @@ test("first launch creates two normal starter Wholes and persists navigation", a
   await expect(page.getByRole("heading", { name: "Робота", level: 1 })).toBeVisible();
   await page.getByRole("button", { name: "Головна", exact: true }).click();
   await page.getByRole("button", { name: "Відкрити ціле «Місячний бюджет»" }).click();
-  await expect(page.locator(".resource-map")).toBeVisible();
+  await expect(page.locator(".distribution-panel")).toBeVisible();
   await page.getByRole("button", { name: "Відкрити «Житло»" }).click();
   await expect(page.getByRole("heading", { name: "Житло", level: 1 })).toBeVisible();
   await page.reload();

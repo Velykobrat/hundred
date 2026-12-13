@@ -34,7 +34,8 @@ test("measured parts respect the same lock in the list and treemap", async ({ pa
   await createWhole(page, "Budget", "100");
   await addPart(page, "Food", "40");
   await page.getByRole("button", { name: "Зафіксувати частину" }).tap();
-  const tile = page.locator(".map-tile").filter({ hasText: "Food" });
+  await page.getByRole("button", { name: "Карта", exact: true }).tap();
+  const tile = page.locator('.map-tile[aria-label^="Food,"]');
   await expect(tile).toHaveAttribute("aria-disabled", "true");
   const box = (await tile.boundingBox())!;
   await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);

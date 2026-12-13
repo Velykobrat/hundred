@@ -6,7 +6,7 @@ test("measured parts show correct units, allocation, and remaining capacity", as
   await addPart(page, "Housing", "18000");
   await addPart(page, "Food", "10000");
   await expect(page.getByText("56%", { exact: true })).toBeVisible();
-  await expect(page.getByText(/Вільно:\s*22\s*000\s*грн/)).toBeVisible();
+  await expect(page.getByText(/Залишилось:\s*22\s*000\s*грн/)).toBeVisible();
   const parts = page.getByRole("region", { name: /Частини/ });
   await expect(parts.getByText(/18\s*000\s*грн/)).toBeVisible();
   await expect(parts.getByText(/10\s*000\s*грн/)).toBeVisible();
@@ -30,7 +30,7 @@ test("invalid and excessive measured amounts are rejected without changing data"
   await expect(dialog.getByRole("alert")).toContainText("Вкажи число більше нуля");
   await dialog.getByRole("button", { name: "Скасувати" }).click();
   await expect(page.getByRole("button", { name: "Відкрити «Housing»" })).toBeVisible();
-  await expect(page.getByText(/Вільно:\s*32\s*000\s*грн/)).toBeVisible();
+  await expect(page.getByText(/Залишилось:\s*32\s*000\s*грн/)).toBeVisible();
   await expect(page.getByRole("button", { name: "Відкрити «Invalid»" })).toHaveCount(0);
 });
 
@@ -43,13 +43,13 @@ test("edit, undo, and redo restore the visible part", async ({ page }) => {
   await dialog.getByLabel(/Обсяг/).fill("20000");
   await dialog.getByRole("button", { name: "Зберегти зміни" }).click();
   await expect(page.getByRole("button", { name: "Відкрити «Home»" })).toBeVisible();
-  await expect(page.getByText(/Вільно:\s*30\s*000\s*грн/)).toBeVisible();
+  await expect(page.getByText(/Залишилось:\s*30\s*000\s*грн/)).toBeVisible();
   await page.getByRole("button", { name: "Скасувати останню зміну" }).click();
   await expect(page.getByRole("button", { name: "Відкрити «Housing»" })).toBeVisible();
-  await expect(page.getByText(/Вільно:\s*32\s*000\s*грн/)).toBeVisible();
+  await expect(page.getByText(/Залишилось:\s*32\s*000\s*грн/)).toBeVisible();
   await page.getByRole("button", { name: "Повторити скасовану зміну" }).click();
   await expect(page.getByRole("button", { name: "Відкрити «Home»" })).toBeVisible();
-  await expect(page.getByText(/Вільно:\s*30\s*000\s*грн/)).toBeVisible();
+  await expect(page.getByText(/Залишилось:\s*30\s*000\s*грн/)).toBeVisible();
 });
 
 test("deleting a measured child of a measured whole explains freed capacity and can be undone", async ({ page }) => {

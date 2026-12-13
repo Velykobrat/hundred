@@ -5,6 +5,11 @@ import { isMeasuredNode } from "../lib/node-mode";
 import { countDescendants, countLevels } from "../lib/tree";
 import type { Node } from "../types/node";
 import Modal from "./Modal";
+import Icon from "./Icon";
+
+function TemplateIcon({ template }: { template: Template }) {
+  return <span className={`template-icon template-icon-${template.accent}`} aria-hidden="true" data-template-icon={template.icon}><Icon name={template.icon} width="24" height="24" /></span>;
+}
 
 const categories: { id: TemplateCategory | "all"; label: string }[] = [
   { id: "all", label: "Усі" }, { id: "personal", label: "Особисте" }, { id: "work", label: "Робота" },
@@ -37,6 +42,7 @@ function TemplateCard({ template, onPreview }: { template: Template; onPreview: 
   const root = template.document.root!;
   const category = categories.find(item => item.id === template.category)!;
   return <button type="button" className="template-card surface" onClick={() => onPreview(template.id)} data-template-id={template.id}>
+    <TemplateIcon template={template} />
     <span className="template-meta">{t(category.label)} · {typeLabel(root, t)}</span>
     <strong className="template-card-title">{root.name}</strong>
     <span className="template-stats">{root.children.length} {t("частин")} · {countDescendants(root)} {t("елементів")} · {countLevels(root)} {t("рівнів")}</span>
@@ -85,6 +91,7 @@ export function TemplatePreview({ template, full, error, onBack, onUse, onHome }
   const category = categories.find(item => item.id === template.category)!;
   return <section className="template-screen template-preview">
     <button type="button" className="template-back" onClick={onBack}>← {t("Шаблони")}</button>
+    <TemplateIcon template={template} />
     <h1 ref={heading} tabIndex={-1}>{root.name}</h1>
     <p className="template-meta">{t(category.label)} · {typeLabel(root, t)}</p>
     <p className="template-subtitle">{template.description}</p>
